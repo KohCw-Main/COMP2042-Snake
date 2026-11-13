@@ -1,17 +1,14 @@
 package com.comp2042;
 
+import java.util.Random;
+
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
-import javafx.scene.media.Media;
-import javafx.scene.media.MediaPlayer;
 import javafx.stage.Stage;
 import javafx.util.Duration;
-
-import java.io.File;
-import java.util.Random;
 
 public class GameController {
     private Snake snek;
@@ -127,7 +124,7 @@ public class GameController {
         else {
             if (key.equals(KeyCode.LEFT)) if (!this.key.equals(KeyCode.RIGHT)) return true;
             if (key.equals(KeyCode.RIGHT)) if (!this.key.equals(KeyCode.LEFT)) return true;
-            if (key.equals(KeyCode.DOWN)) if (!this.key.equals(KeyCode.DOWN)) return true;
+            if (key.equals(KeyCode.DOWN)) return !this.key.equals(KeyCode.UP); // Fixed the Down-arrow validation in GameController.valKey by checking whether the current direction is UP. Verified all 16 combinations of current direction and arrow input.
             if (key.equals(KeyCode.UP)) return !this.key.equals(KeyCode.DOWN);
             return false;
         }
@@ -178,8 +175,8 @@ public class GameController {
             int ran = rnd.nextInt(12);
             if (ran == 1) {
                 coin = new GoldCoin(game.getWidth(), game.getHeight(), snek, obstacle);
-            } else if (ran == 1) {
-                coin = new RainbowCoin(game.getWidth(), game.getHeight(), snek, obstacle);
+            } else if (ran == 2) {
+                coin = new RainbowCoin(game.getWidth(), game.getHeight(), snek, obstacle); // Fixed an unreachable rainbow coin branch in GameController.newCoin() by giving it its own random roll.
             } else if (ran == 3) {
                 coin = new BlueCoin(game.getWidth(), game.getHeight(), snek, obstacle);
             } else if (ran == 4 && obstacle.getObstacles().size() == 0) {
