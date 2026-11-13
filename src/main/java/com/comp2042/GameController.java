@@ -144,6 +144,7 @@ public class GameController {
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
+        gameView.resetTurns(); // Calls method in GameView to clear corner markers.
         obstacle.reset();
 
         gameView.gameWon();
