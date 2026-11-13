@@ -13,6 +13,7 @@ import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.awt.*;
+import java.util.Arrays;
 
 public class GameView {
 
@@ -171,6 +172,12 @@ public class GameView {
         }
 
         gc.drawImage(rotatedImage, (point.x * game.getMultiplier()) * fullScale, (point.y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale * fullScale, game.getMultiplier() * fullScale * fullScale);
+    }
+
+    public void resetTurns() {
+        for (int[] column : turnArray) {
+            Arrays.fill(column, 0);
+        }
     }
 
     public void turnDir(Snake snek) {
