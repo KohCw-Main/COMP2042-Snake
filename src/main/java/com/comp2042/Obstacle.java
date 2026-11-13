@@ -4,7 +4,8 @@ import javafx.scene.paint.Color;
 
 import java.awt.*;
 import java.util.ArrayList;
-import java.util.Random;
+import java.util.Collections;
+import java.util.HashSet;
 
 public class Obstacle {
     private Color color = Color.BLACK;
@@ -18,17 +19,24 @@ public class Obstacle {
     }
 
     public void newObstacles(Snake snek, Coin coin, int amount) {
-        if (obstacles.size() > 50) {
-            return;
+        var occupied = new HashSet<>(snek.getBody()); // Use occupied.contains(cell) to tell whether a cell is already taken. Compile all snake body, head and coins to hashset.
+        occupied.add(snek.getHead());
+        occupied.add(coin.getPos());
+        occupied.addAll(obstacles);
+
+        var available = new ArrayList<Point>(); //Loop through the whole board and record free spaces.
+        for (int column = 0; column < x; column++) {
+            for (int row = 0; row < y; row++) {
+                Point cell = new Point(column, row);
+                if (!occupied.contains(cell)) {
+                    available.add(cell);
+                }
+            }
         }
-        Random rnd = new Random();
-        Point p;
-        for (int i=0; i<amount; i++) {
-            do {
-                p = new Point(rnd.nextInt(x) + 1, rnd.nextInt(y));
-            } while (coin.getPos().equals(p) || snek.getBody().contains(p) || snek.getHead().equals(p));
-            obstacles.add(p);
-        }
+
+        Collections.shuffle(available); // Pick random cells from available list to be obstacles.
+        int count = Math.min(amount, available.size());
+        obstacles.addAll(available.subList(0, count));
     }
 
     public Color getColor() {

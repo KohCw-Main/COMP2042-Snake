@@ -46,7 +46,7 @@ public class Game {
     }
 
     public void decMaxScore(int num) {
-        this.maxScore -= (num - 1);
+        this.maxScore -= num; //Includes the silver coin itself 
     }
 
     public int getWidth() {
@@ -57,9 +57,10 @@ public class Game {
         return height;
     }
 
-    public void resetScore() {
+    public void resetScore() { // resetScore now initializes score and scorepoints to default each time you start a new game.
         score = 0;
         scorePoints = 0;
+        maxScore = width * height - 2;
     }
 
     public Color getColor() {
