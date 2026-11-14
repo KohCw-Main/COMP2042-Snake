@@ -20,8 +20,7 @@ public class GameController {
     private String coinSoundPath = "resources/views/res/coinSound.wav";
     private Obstacle obstacle;
 
-    public static KeyCode key = KeyCode.LEFT;
-    public static KeyCode lastKey = KeyCode.LEFT;
+    private KeyCode key = KeyCode.LEFT;
     private boolean keyPressed = false;
 
     private int legacyScoreMultiplier = 2;
@@ -85,10 +84,10 @@ public class GameController {
         if (event.getCode().isArrowKey()) animation.play();
 
         if (valKey(event.getCode()) && !keyPressed) {
-            lastKey = key;
+            KeyCode previousKey = key;
             key = event.getCode();
             keyPressed = true;
-            gameView.turnDir(snek);
+            gameView.turnDir(snek, previousKey, key);
         }
 
         if (event.getCode().equals(KeyCode.P)) {
