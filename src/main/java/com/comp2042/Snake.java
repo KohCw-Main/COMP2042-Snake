@@ -1,11 +1,11 @@
 package com.comp2042;
 
+import java.awt.Point;
+import java.util.ArrayList;
+
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.paint.Color;
-
-import java.awt.*;
-import java.util.ArrayList;
 
 public class Snake {
     private Color headColor = Color.web("2eb872");
@@ -38,51 +38,38 @@ public class Snake {
     }
 
     public void move(char dir) {
-        body.add(new Point(head));
+        Point previousHead = new Point(head); // Copies previous head position, adds it to the body list. Can be used to undo position.
+        body.add(previousHead);
         switch (dir) {
             case 'U':
                 snakeDir = 0;
                 head.translate(0, -1);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
-                    head.translate(0, 1);
-                    dead = true;
-                } else if (borderControl() && (ignoreBorders || noBorder)) {
-                    head.setLocation(head.getX(), gy - 1);
-                }
                 break;
 
             case 'D':
                 snakeDir = 180;
                 head.translate(0, 1);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
-                    head.translate(0, -1);
-                    dead = true;
-                } else if (borderControl() && (ignoreBorders || noBorder)) {
-                    head.setLocation(head.getX(), 0);
-                }
                 break;
 
             case 'L':
                 snakeDir = 270;
                 head.translate(-1, 0);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
-                    head.translate(1, 0);
-                    dead = true;
-                } else if (borderControl() && (ignoreBorders || noBorder)) {
-                    head.setLocation(gx - 1, head.getY());
-                }
                 break;
 
             case 'R':
                 snakeDir = 90;
                 head.translate(1, 0);
-                if (borderControl() && (!ignoreBorders && !noBorder) || obstacle.getObstacles().contains(head)) {
-                    head.translate(-1, 0);
-                    dead = true;
-                } else if (borderControl() && (ignoreBorders || noBorder)) {
-                    head.setLocation(0, head.getY());
-                }
                 break;
+        }
+
+        // Moved checks outside of cases to avoid code duplication
+        if (borderControl() && (ignoreBorders || noBorder)) { // Checks if snake head is out of bounds
+            head.setLocation(Math.floorMod(head.x, gx), Math.floorMod(head.y, gy));
+        }
+        // Check bounds and check if obstacle was in the way, and apply results
+        if (borderControl() || obstacle.getObstacles().contains(head)) {
+            head.setLocation(previousHead);
+            dead = true;
         }
 
         if (body.size() > 4 && hitSelf() && !body.get(0).equals(head)) {
