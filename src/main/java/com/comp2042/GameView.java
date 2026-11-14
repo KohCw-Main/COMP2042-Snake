@@ -1,5 +1,8 @@
 package com.comp2042;
 
+import java.awt.Point;
+import java.util.Arrays;
+
 import javafx.scene.Scene;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
@@ -11,9 +14,6 @@ import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
-
-import java.awt.*;
-import java.util.Arrays;
 
 public class GameView {
 
@@ -141,17 +141,8 @@ public class GameView {
             params.setFill(Color.TRANSPARENT);
             rotatedImage = snek.getImageViewTail().snapshot(params, null);
         } else if (index == 0) {
-            int rotateTail;
-            if (snek.getBody().get(1).getX() == snek.getBody().get(0).getX() && snek.getBody().get(1).getY() == snek.getBody().get(0).getY() - 1) {
-                rotateTail = 0;
-            } else if (snek.getBody().get(1).getX() == snek.getBody().get(0).getX() && snek.getBody().get(1).getY() == snek.getBody().get(0).getY() + 1) {
-                rotateTail = 180;
-            } else if (snek.getBody().get(1).getX() == snek.getBody().get(0).getX() - 1 && snek.getBody().get(1).getY() == snek.getBody().get(0).getY()) {
-                rotateTail = 270;
-            } else {
-                rotateTail = 90;
-            }
-            snek.getImageViewTail().setRotate(rotateTail);
+            Point next = snek.getBody().get(1); // get the segment beside the tail, calculate angle and pass it down to setRotate to apply
+            snek.getImageViewTail().setRotate(tailRotation(point, next));
             SnapshotParameters params = new SnapshotParameters();
             params.setFill(Color.TRANSPARENT);
             rotatedImage = snek.getImageViewTail().snapshot(params, null);
@@ -172,6 +163,18 @@ public class GameView {
         }
 
         gc.drawImage(rotatedImage, (point.x * game.getMultiplier()) * fullScale, (point.y * game.getMultiplier()) * fullScale, game.getMultiplier() * fullScale * fullScale, game.getMultiplier() * fullScale * fullScale);
+    }
+
+    private int tailRotation(Point tail, Point next) {
+        if (tail.x == next.x) { //Check if two cells are same column (aka a vertical connection)
+            int rowDifference = next.y - tail.y; // Check for vertical direction difference
+            boolean pointsUp = rowDifference == -1 || rowDifference == game.getHeight() - 1;
+            return pointsUp ? 0 : 180; // If either of these conditions are true, the snake is pointing up, otherwise it is pointing down
+        }
+
+        int columnDifference = next.x - tail.x; // Check for horizontal direction difference
+        boolean pointsLeft = columnDifference == -1 || columnDifference == game.getWidth() - 1;
+        return pointsLeft ? 270 : 90; // If either of these conditions are true, the snake is pointing left, otherwise it is pointing right
     }
 
     public void resetTurns() {
