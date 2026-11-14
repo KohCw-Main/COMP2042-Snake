@@ -8,6 +8,7 @@ import javafx.animation.Timeline;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 public class GameController {
@@ -38,6 +39,9 @@ public class GameController {
         this.stage = stage;
 
         this.obstacle = obstacle;
+        if (stage != null) { // Checks if controller have a game window and registers a callback with the game window.
+            stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> animation.stop()); // Callback that checks if game is closed or open. If closed, stops game timer.
+        }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
     }
