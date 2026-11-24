@@ -24,6 +24,8 @@ public class GameController {
 
     private final Random random;
     private PowerUpPickup pickup;
+    private boolean obstaclesIntroduced;
+    private boolean classicSilverSpawned;
 
     public GameController(Snake snek, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
         this(snek, coin, game, gameView, obstacle, stage, new Random());
@@ -57,7 +59,11 @@ public class GameController {
         }
 
         PowerUpState effects = game.getPowerUps();
-        effects.advance(1.0 / animation.getRate());
+        double elapsed = 1.0 / animation.getRate();
+        effects.advance(elapsed);
+        MeteorChallenge meteors = game.getMeteors();
+        MeteorChallenge.Phase previousMeteorPhase = meteors.getPhase();
+        meteors.advance(elapsed, obstacle);
         animation.setRate(game.getSpeed() * effects.getSpeedFactor());
         snek.ignoreBorders(effects.hasWrap());
         char direction = switch (key) {
@@ -68,7 +74,15 @@ public class GameController {
         };
         boolean shieldReady = effects.hasShield();
         int obstaclesBeforeMove = obstacle.getObstacles().size();
-        boolean moved = snek.tryMove(direction, effects);
+        boolean moved;
+        boolean impactStarted = previousMeteorPhase == MeteorChallenge.Phase.WARNING
+                && meteors.getPhase() == MeteorChallenge.Phase.IMPACT;
+        if (impactStarted && meteors.isDangerous(snek.getHead())) {
+            snek.takeHit(effects);
+            moved = false;
+        } else {
+            moved = snek.tryMove(direction, effects, meteors::isDangerous);
+        }
         game.incMaxScore(obstaclesBeforeMove - obstacle.getObstacles().size());
         if (!moved && !snek.getDead() && shieldReady) {
             animation.stop();
@@ -82,9 +96,10 @@ public class GameController {
             gameView.showShieldBlocked(true);
         }
         if (moved) {
-            if (snek.ateCoin(coin.getPos())) {
+            if (snek.ateCoin(coin.getPos(), game.getMaxSnakeLength())) {
                 collectCoin();
                 game.incScore();
+                introduceObstacles();
                 if (!game.gameWon()) {
                     newCoin();
                     spawnPowerUp();
@@ -178,6 +193,9 @@ public class GameController {
         keyPressed = false;
         game.resetScore();
         pickup = null;
+        obstaclesIntroduced = false;
+        classicSilverSpawned = false;
+        introduceObstacles();
         gameView.setPowerUpPickup(pickup);
         gameView.showShieldBlocked(false);
         gameView.resetTurns(); // Calls method in GameView to clear corner markers.
@@ -189,13 +207,37 @@ public class GameController {
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
 
+    public void startRound() {
+        introduceObstacles();
+        gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
+    }
+
+    private void introduceObstacles() {
+        if (!obstaclesIntroduced && game.areObstaclesEnabled()) {
+            int before = obstacle.getObstacles().size();
+            int amount = game.getMode() == GameMode.CLASSIC ? game.getClassicObstacleCount() : 12;
+            obstacle.newObstacles(snek, coin, amount, pickup == null ? null : pickup.getPos());
+            game.decMaxScore(obstacle.getObstacles().size() - before);
+            obstaclesIntroduced = true;
+            if (game.getMode() == GameMode.CLASSIC && game.getMeteors().isEnabled()) {
+                // Begin the first warning alongside the one-time obstacle wave.
+                game.getMeteors().advance(game.getMeteors().getRemainingSeconds(), obstacle);
+            }
+        }
+    }
+
     private void collectCoin() {
         if (coin instanceof SilverCoin) {
-            int previousCount = obstacle.getObstacles().size();
-            obstacle.newObstacles(snek, coin,
-                    random.nextInt(game.getWidth() * game.getHeight() / 20) + 3,
-                    pickup == null ? null : pickup.getPos());
-            game.decMaxScore(obstacle.getObstacles().size() - previousCount);
+            if (game.getMode() == GameMode.CLASSIC) {
+                game.activateClassicHazards();
+                introduceObstacles();
+            } else {
+                int previousCount = obstacle.getObstacles().size();
+                obstacle.newObstacles(snek, coin,
+                        random.nextInt(game.getWidth() * game.getHeight() / 20) + 3,
+                        pickup == null ? null : pickup.getPos());
+                game.decMaxScore(obstacle.getObstacles().size() - previousCount);
+            }
         }
         game.addPoints(coin.getPoints());
     }
@@ -207,7 +249,15 @@ public class GameController {
             pickup = null;
         }
         var reserved = pickup == null ? null : pickup.getPos();
-        if (game.isPowerUp() && obstacle.getObstacles().isEmpty() && random.nextInt(12) == 4) {
+        if (game.getMode() == GameMode.CLASSIC) {
+            if (!classicSilverSpawned && game.isClassicSilverDue()) {
+                coin = new SilverCoin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
+                classicSilverSpawned = true;
+            } else {
+                coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
+            }
+        } else if (game.isPowerUp() && game.areObstaclesEnabled()
+                && obstacle.getObstacles().isEmpty() && random.nextInt(12) == 4) {
             coin = new SilverCoin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
         } else {
             coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);

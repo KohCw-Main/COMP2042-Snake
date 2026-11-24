@@ -195,7 +195,53 @@ public class GameView {
                 gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
             }
         }
+        drawMeteor();
     }
+    private void drawMeteor() {
+        MeteorChallenge meteors = game.getMeteors();
+        Point target = meteors.getTarget();
+        if (!meteors.isEnabled() || target == null) {
+            return;
+        }
+
+        double cell = game.getMultiplier() * renderScale;
+        double x = target.x * cell;
+        double y = target.y * cell;
+        gc.save();
+        if (meteors.getPhase() == MeteorChallenge.Phase.WARNING) {
+            gc.setFill(Color.color(1, 0.65, 0, 0.3));
+            gc.fillRect(x, y, cell, cell);
+            gc.setStroke(Color.web("#b96b09"));
+            gc.setLineWidth(Math.max(1, 1.5 * renderScale));
+            gc.setLineDashes(3 * renderScale, 2 * renderScale);
+            gc.strokeRect(x + renderScale, y + renderScale,
+                    cell - 2 * renderScale, cell - 2 * renderScale);
+            gc.setFill(Color.web("#a04b00"));
+            gc.setFont(javafx.scene.text.Font.font("SF Pixelate", cell * 0.7));
+            gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+            gc.fillText("!", x + cell / 2, y + cell * 0.8);
+
+            if (meteors.getRemainingSeconds() <= 0.8) {
+                double fallProgress = 1 - meteors.getRemainingSeconds() / 0.8;
+                double rockY = y + cell / 2 - (1 - fallProgress) * cell * 4;
+                gc.setFill(Color.web("#ff9b29"));
+                gc.fillRect(x + cell * 0.4, rockY - cell, cell * 0.2, cell);
+                gc.setFill(Color.web("#72503d"));
+                gc.fillOval(x + cell * 0.22, rockY - cell * 0.28, cell * 0.56, cell * 0.56);
+                gc.setFill(Color.web("#bc865a"));
+                gc.fillRect(x + cell * 0.32, rockY - cell * 0.15, cell * 0.18, cell * 0.18);
+            }
+        } else if (meteors.getPhase() == MeteorChallenge.Phase.IMPACT) {
+            gc.setFill(Color.web("#f26124"));
+            gc.fillRect(x, y, cell, cell);
+            gc.setFill(Color.web("#ffc740"));
+            gc.fillOval(x + cell * 0.1, y + cell * 0.1, cell * 0.8, cell * 0.8);
+            gc.setFill(Color.web("#fff3ab"));
+            gc.fillRect(x + cell * 0.3, y + cell * 0.3, cell * 0.4, cell * 0.4);
+        }
+        gc.restore();
+    }
+
     private void drawHead(Snake snek) {
         drawSprite(imageHead, snek.getHead(), snek.getSnakeDir());
     }

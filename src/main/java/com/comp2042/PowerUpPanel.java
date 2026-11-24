@@ -26,6 +26,8 @@ final class PowerUpPanel extends VBox {
     private final Label breakStatus = label("Inactive", 12);
     private final Label scoreStatus = label("Inactive", 12);
     private final Label instructions = label("", 11);
+    private final Label modeStatus = label("", 11);
+    private final Label meteorStatus = label("", 11);
     private boolean shieldBlocked;
     private final HBox shieldRow;
     private final HBox wrapRow;
@@ -51,7 +53,8 @@ final class PowerUpPanel extends VBox {
         scoreRow = row("Score", scoreIcon, scoreStatus,
                 "Multiply coin points for 30 seconds. Keep the strongest multiplier and refresh its timer.");
         instructions.setWrapText(true);
-        getChildren().addAll(title, shieldRow, wrapRow, slowRow, breakRow, scoreRow, instructions);
+        getChildren().addAll(title, modeStatus, shieldRow, wrapRow, slowRow, breakRow,
+                scoreRow, meteorStatus, instructions);
         update();
     }
 
@@ -102,8 +105,55 @@ final class PowerUpPanel extends VBox {
         row.setOpacity(active ? 1 : 0.45);
     }
 
+    private void updateMeteorStatus() {
+        MeteorChallenge meteors = game.getMeteors();
+        String text;
+        String color = "#b7c9b8";
+        if (!meteors.isEnabled()) {
+            if (game.getMode() == GameMode.UNLIMITED) {
+                text = "Meteors unlock\nat Stage 3";
+            } else {
+                text = game.getDifficulty() == 'H' ? "Meteors after silver" : "Meteors off";
+            }
+        } else {
+            switch (meteors.getPhase()) {
+                case WARNING -> {
+                    text = "METEOR WARNING\nImpact in " + timerText(meteors.getRemainingSeconds());
+                    color = "#ffd16a";
+                }
+                case IMPACT -> {
+                    text = "METEOR IMPACT\nClear in " + timerText(meteors.getRemainingSeconds());
+                    color = "#ff9477";
+                }
+                default -> text = "METEORS\nNext in " + timerText(meteors.getRemainingSeconds());
+            }
+        }
+        meteorStatus.setText(text);
+        String style = "-fx-font-size: 11px; -fx-text-fill: " + color + ";";
+        if (!style.equals(meteorStatus.getStyle())) {
+            meteorStatus.setStyle(style);
+        }
+    }
+
     void update() {
         PowerUpState effects = game.getPowerUps();
+        if (game.getMode() == GameMode.UNLIMITED) {
+            modeStatus.setText("Unlimited / Stage " + game.getStage()
+                    + "\nNext stage: " + game.getNextStageScore());
+        } else {
+            String difficulty = switch (game.getDifficulty()) {
+                case 'E' -> "Easy";
+                case 'H' -> "Hard";
+                default -> "Normal";
+            };
+            String hazardHint = "";
+            if (game.getDifficulty() != 'E' && !game.areObstaclesEnabled()) {
+                hazardHint = game.isClassicSilverDue() ? "\nSilver: blocks next"
+                        : "\nSilver at " + Game.CLASSIC_HAZARD_SCORE + " points";
+            }
+            modeStatus.setText("Classic / " + difficulty + hazardHint);
+        }
+        updateMeteorStatus();
         updateRow(shieldRow, shieldStatus,
                 effects.hasShield() ? "1 hit left" : shieldBlocked ? "Used" : "Inactive",
                 effects.hasShield() || shieldBlocked);

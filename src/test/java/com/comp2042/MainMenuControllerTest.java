@@ -41,7 +41,7 @@ class MainMenuControllerTest {
                 for (boolean enabled : new boolean[]{true, false}) {
                     Game game = controller.createGame();
                     assertEquals(choice.equals("Easy"), game.isNoBorder());
-                    assertEquals(choice.equals("Hard") ? 13.0 : 8.5, game.getSpeed());
+                    assertEquals(choice.equals("Hard") ? 10.4 : 6.8, game.getSpeed());
                     assertEquals(enabled, game.isPowerUp());
                     powerUps.fire();
                 }

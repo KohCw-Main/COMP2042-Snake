@@ -26,7 +26,7 @@ public class ViewManager {
         primaryStage.setScene(mainScene);
         primaryStage.setResizable(true);
         primaryStage.setMinWidth(440);
-        primaryStage.setMinHeight(360);
+        primaryStage.setMinHeight(420);
         primaryStage.getIcons().add(snakeLogo);
         primaryStage.setTitle("Snake Game");
         primaryStage.show();

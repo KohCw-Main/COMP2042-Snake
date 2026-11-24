@@ -1,46 +1,46 @@
 package com.comp2042;
 
-import javafx.scene.paint.Color;
 import java.math.BigDecimal;
+import java.util.Random;
+import javafx.scene.paint.Color;
 
 public class Game {
-    private Color color = Color.web("feffe4");
-    private int width;
-    private int height;
+    public static final int CLASSIC_HAZARD_SCORE = 150;
+    public static final int CLASSIC_NORMAL_OBSTACLES = 10;
+    public static final int CLASSIC_HARD_OBSTACLES = 14;
+    public static final double CLASSIC_SPEED_FACTOR = 0.8;
+    private final Color color = Color.web("feffe4");
+    private final int width;
+    private final int height;
     private int score;
     private int maxScore;
-    private double multiplier;
+    private final double multiplier;
     private long scoreTenths;
-    private double speed;
-    private boolean powerUp;
-    private boolean noBorder;
+    private final boolean powerUp;
+    private final char difficulty;
+    private final GameMode mode;
     private final PowerUpState powerUps = new PowerUpState();
+    private final MeteorChallenge meteors;
+    private boolean classicHazardsStarted;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
-        if (difficulty == 'E') {
-            speed = 8.5;
-            noBorder = true;
-        } else if (difficulty == 'N') {
-            speed = 8.5;
-            noBorder = false;
-        } else if (difficulty == 'H') {
-            speed = 13;
-            noBorder = false;
-        }
+        this(x, y, powerUp, difficulty, GameMode.CLASSIC);
+    }
+
+    public Game(int x, int y, boolean powerUp, char difficulty, GameMode mode) {
+        this.width = x;
+        this.height = y;
         this.powerUp = powerUp;
-        width = x;
-        height = y;
+        this.difficulty = difficulty;
+        this.mode = mode;
         maxScore = x * y - 2;
-        this.powerUp = powerUp;
-        if (height > 50) {
-            multiplier = 10;
-        } else {
-            multiplier = 20;
-        }
+        multiplier = y > 50 ? 10 : 20;
+        meteors = new MeteorChallenge(x, y,
+                false, difficulty, new Random());
     }
 
     public boolean gameWon() {
-        return score == maxScore;
+        return mode == GameMode.CLASSIC && score == maxScore;
     }
 
     public void incScore() {
@@ -48,7 +48,7 @@ public class Game {
     }
 
     public void decMaxScore(int num) {
-        this.maxScore -= num; //Includes the silver coin itself 
+        maxScore -= num;
     }
 
     public void incMaxScore(int num) {
@@ -63,11 +63,14 @@ public class Game {
         return height;
     }
 
-    public void resetScore() { // resetScore now initializes score and scorepoints to default each time you start a new game.
+    public void resetScore() {
         powerUps.reset();
+        classicHazardsStarted = false;
         score = 0;
         scoreTenths = 0;
         maxScore = width * height - 2;
+        updateMeteorRules();
+        meteors.reset();
     }
 
     public Color getColor() {
@@ -78,8 +81,18 @@ public class Game {
         return multiplier;
     }
 
-    public void addPoints(int n) {
-        scoreTenths += Math.round(n * powerUps.getScoreMultiplier() * 10);
+    public void addPoints(int points) {
+        scoreTenths += Math.round(points * powerUps.getScoreMultiplier() * 10);
+        updateMeteorRules();
+    }
+
+    private void updateMeteorRules() {
+        if (mode == GameMode.UNLIMITED) {
+            double interval = Math.max(2, 6 - 0.5 * (getStage() - 3));
+            meteors.configure(getStage() >= 3, interval);
+        } else {
+            meteors.configure(classicHazardsStarted && difficulty == 'H', difficulty == 'H' ? 4 : 6);
+        }
     }
 
     public double getScorePoints() {
@@ -90,6 +103,10 @@ public class Game {
         return BigDecimal.valueOf(scoreTenths, 1).stripTrailingZeros().toPlainString();
     }
 
+    public MeteorChallenge getMeteors() {
+        return meteors;
+    }
+
     public PowerUpState getPowerUps() {
         return powerUps;
     }
@@ -98,11 +115,55 @@ public class Game {
         return powerUp;
     }
 
+    public GameMode getMode() {
+        return mode;
+    }
+
+    public char getDifficulty() {
+        return difficulty;
+    }
+
+    public int getStage() {
+        return mode == GameMode.UNLIMITED ? Math.max(1, 1 + (int) (scoreTenths / 500)) : 1;
+    }
+
+    public long getNextStageScore() {
+        return getStage() * 50L;
+    }
+
+    public boolean areObstaclesEnabled() {
+        return mode == GameMode.UNLIMITED ? getStage() >= 2 : classicHazardsStarted;
+    }
+
+    public boolean isClassicSilverDue() {
+        return mode == GameMode.CLASSIC && difficulty != 'E'
+                && !classicHazardsStarted && scoreTenths >= CLASSIC_HAZARD_SCORE * 10L;
+    }
+
+    public void activateClassicHazards() {
+        if (isClassicSilverDue()) {
+            classicHazardsStarted = true;
+            updateMeteorRules();
+        }
+    }
+
+    public int getClassicObstacleCount() {
+        return difficulty == 'H' ? CLASSIC_HARD_OBSTACLES
+                : difficulty == 'N' ? CLASSIC_NORMAL_OBSTACLES : 0;
+    }
+
+    public int getMaxSnakeLength() {
+        return mode == GameMode.UNLIMITED ? Math.min(40, maxScore + 1) : Integer.MAX_VALUE;
+    }
+
     public double getSpeed() {
-        return speed;
+        if (mode == GameMode.UNLIMITED) {
+            return Math.min(20, 8.5 + 0.75 * (getStage() - 1));
+        }
+        return Math.round((difficulty == 'H' ? 13 : 8.5) * CLASSIC_SPEED_FACTOR * 10) / 10.0;
     }
 
     public boolean isNoBorder() {
-        return noBorder;
+        return mode == GameMode.CLASSIC && difficulty == 'E';
     }
 }

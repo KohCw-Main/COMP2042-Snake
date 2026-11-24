@@ -27,7 +27,7 @@ class PowerUpStateTest {
     }
 
     @Test
-    void wrapExpiresAfterEightyFiveNormalSpeedTicks() {
+    void wrapExpiresAfterRepeatedFractionalTicks() {
         PowerUpState effects = new PowerUpState();
         effects.activate(PowerUpType.WRAP);
 

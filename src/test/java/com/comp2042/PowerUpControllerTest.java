@@ -159,9 +159,9 @@ class PowerUpControllerTest {
             Round round = round(true);
             Game easy = new Game(20, 20, true, 'E');
             assertNull(PowerUpPickup.spawn(easy, round.snake(),
-                    coinAt(round, new Point(2, 2)), round.obstacles(), new FixedRoll(12)));
+                    coinAt(round, new Point(2, 2)), round.obstacles(), new FixedRoll(18)));
             PowerUpPickup shield = PowerUpPickup.spawn(easy, round.snake(),
-                    coinAt(round, new Point(2, 2)), round.obstacles(), new FixedRoll(33));
+                    coinAt(round, new Point(2, 2)), round.obstacles(), new FixedRoll(52));
             assertEquals(PowerUpType.SHIELD, shield.getType());
             return null;
         });
@@ -199,17 +199,17 @@ class PowerUpControllerTest {
             round.game().getPowerUps().activate(PowerUpType.WRAP);
             set(round.controller(), "pickup", new PowerUpPickup(PowerUpType.SLOW, new Point(9, 10)));
             tick(round);
-            assertEquals(4.25, timer(round).getRate());
+            assertEquals(round.game().getSpeed() / 2, timer(round).getRate());
             assertEquals(15, round.game().getPowerUps().getSlowSeconds(), 1e-9);
             double wrapBefore = round.game().getPowerUps().getWrapSeconds();
 
             tick(round);
 
-            assertEquals(15 - 1 / 4.25, round.game().getPowerUps().getSlowSeconds(), 1e-9);
-            assertEquals(wrapBefore - 1 / 4.25, round.game().getPowerUps().getWrapSeconds(), 1e-9);
+            assertEquals(15 - 1 / (round.game().getSpeed() / 2), round.game().getPowerUps().getSlowSeconds(), 1e-9);
+            assertEquals(wrapBefore - 1 / (round.game().getSpeed() / 2), round.game().getPowerUps().getWrapSeconds(), 1e-9);
             round.game().getPowerUps().advance(15);
             tick(round);
-            assertEquals(8.5, timer(round).getRate());
+            assertEquals(round.game().getSpeed(), timer(round).getRate());
             assertEquals(0, round.game().getPowerUps().getSlowSeconds());
             return null;
         });
