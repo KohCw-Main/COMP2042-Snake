@@ -9,6 +9,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class MainMenuControllerTest {
     @Test
+    void menuWindowCanBeResized() throws Exception {
+        onFxThread(() -> {
+            ViewManager windows = new ViewManager();
+            try {
+                windows.initalizeMainMenu();
+                assertTrue(windows.getPrimaryStage().isResizable());
+            } finally {
+                windows.getPrimaryStage().close();
+            }
+            return null;
+        });
+    }
+
+    @Test
     void appliesMenuDefaultsAndAllDifficultyAndPowerUpSelections() throws Exception {
         onFxThread(() -> {
             MainMenuController controller = new MainMenuController();
