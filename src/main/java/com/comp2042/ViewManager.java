@@ -3,7 +3,7 @@ package com.comp2042;
 
 import javafx.scene.Scene;
 import javafx.scene.image.Image;
-
+import javafx.scene.input.KeyCombination;
 import javafx.stage.Stage;
 
 
@@ -22,8 +22,11 @@ public class ViewManager {
     public void initalizeMainMenu() {
         Scene mainScene = new Scene(new MainMenuController().createMenu());
 
+        // Enables edge dragging, full screen and resizeable features.
         primaryStage.setScene(mainScene);
-        primaryStage.setResizable(false);
+        primaryStage.setResizable(true);
+        primaryStage.setMinWidth(440);
+        primaryStage.setMinHeight(360);
         primaryStage.getIcons().add(snakeLogo);
         primaryStage.setTitle("Snake Game");
         primaryStage.show();
@@ -37,7 +40,11 @@ public class ViewManager {
         gameStage = new Stage();
         gameStage.setTitle("Snake Game");
         gameStage.getIcons().add(snakeLogo);
-        gameStage.setResizable(false);
+        gameStage.setResizable(true);
+        gameStage.setMinWidth(320);
+        gameStage.setMinHeight(360);
+        gameStage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
+        gameStage.setFullScreenExitHint("Press F11 or Escape to leave fullscreen");
     }
 
     public Stage getGameStage() {

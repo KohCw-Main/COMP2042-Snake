@@ -1,0 +1,213 @@
+package com.comp2042;
+
+import java.awt.Point;
+
+import javafx.animation.Animation;
+import javafx.animation.Timeline;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.image.WritableImage;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.paint.Color;
+import javafx.stage.Stage;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import static com.comp2042.FxTestSupport.onFxThread;
+import static org.junit.jupiter.api.Assertions.*;
+
+class GameViewResizeTest {
+    private record Round(Game game, Snake snake, Coin coin, Obstacle obstacles,
+                         GameView view, Scene scene) {
+    }
+
+    @ParameterizedTest
+    @CsvSource({"800,440,400,400", "440,880,440,440", "800,880,800,800", "320,360,320,320"})
+    void fitsAndCentersTheBoardAndScore(double width, double height,
+                                       double boardWidth, double boardHeight) throws Exception {
+        onFxThread(() -> {
+            Round round = newRound(20, 20);
+            resize(round, width, height);
+            assertLayout(round, width, height, boardWidth, boardHeight);
+
+            resize(round, 1000, 1000);
+            resize(round, width, height);
+            assertLayout(round, width, height, boardWidth, boardHeight);
+            return null;
+        });
+    }
+
+    @Test
+    void preservesRectangularBoards() throws Exception {
+        onFxThread(() -> {
+            Round round = newRound(30, 20);
+            resize(round, 1200, 880);
+
+            assertLayout(round, 1200, 880, 1200, 800);
+            assertEquals(30, round.game().getWidth());
+            assertEquals(20, round.game().getHeight());
+            return null;
+        });
+    }
+
+    @Test
+    void scalesSpritesAndBlocksByTheSameFactor() throws Exception {
+        onFxThread(() -> {
+            Round round = newRound(20, 20);
+            round.obstacles().getObstacles().add(new Point(3, 3));
+            round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
+            resize(round, 800, 880);
+            WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
+
+            assertEquals(Color.BLACK, pixels.getPixelReader().getColor(140, 140));
+            assertNotEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 420));
+            assertEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 460),
+                    "The head sprite must stay inside its scaled cell");
+            assertEquals(round.game().getColor(), pixels.getPixelReader().getColor(460, 460),
+                    "The tail sprite must stay inside its scaled cell");
+            return null;
+        });
+    }
+
+    @Test
+    void resizingPausedAndRestartedRoundsUsesTheCurrentSnake() throws Exception {
+        onFxThread(() -> {
+            Round round = newRound(20, 20);
+            GameController controller = new GameController(round.snake(), round.coin(), round.game(),
+                    round.view(), round.obstacles(), null);
+            for (int move = 0; move < 3; move++) {
+                round.snake().move('L');
+                round.snake().ateCoin(round.coin().getPos());
+            }
+            round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
+            Point pausedHead = round.snake().getHead();
+            resize(round, 800, 880);
+            assertEquals(pausedHead, round.snake().getHead());
+            assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
+
+            press(controller, KeyCode.TAB);
+            resize(round, 800, 440);
+            resize(round, 800, 880);
+            WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
+            assertNotEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 420),
+                    "The restarted snake must be rendered at the center");
+            assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
+            assertEquals("Score: 0", round.view().scoreLabel.getText());
+            return null;
+        });
+    }
+
+    @Test
+    void resizePreservesWinAndGameOverMessages() throws Exception {
+        onFxThread(() -> {
+            Round lost = newRound(20, 20);
+            lost.obstacles().getObstacles().add(new Point(9, 10));
+            lost.snake().move('L');
+            lost.view().gameOver(lost.snake());
+            resize(lost, 900, 500);
+            assertTrue(lost.view().gameOverLabel.isVisible());
+            assertLabelWithinBoard(lost.view().gameOverLabel, lost.view());
+
+            Round won = newRound(20, 20);
+            for (int pickup = 0; pickup < 398; pickup++) {
+                won.game().incScore();
+            }
+            won.view().gameWon();
+            resize(won, 500, 900);
+            assertTrue(won.view().gameWonLabel.isVisible());
+            assertLabelWithinBoard(won.view().gameWonLabel, won.view());
+            return null;
+        });
+    }
+
+    @Test
+    void fullscreenCanBeEnteredAndExitedWithoutClosingTheRound() throws Exception {
+        onFxThread(() -> {
+            ViewManager windows = new ViewManager();
+            windows.initGameStage();
+            Stage stage = windows.getGameStage();
+            Round round = newRound(20, 20);
+            GameController controller = new GameController(round.snake(), round.coin(), round.game(),
+                    round.view(), round.obstacles(), stage);
+            stage.setScene(round.scene());
+            try {
+                assertTrue(stage.isResizable());
+                stage.show();
+                press(controller, KeyCode.F11);
+                assertTrue(stage.isFullScreen());
+                press(controller, KeyCode.ESCAPE);
+                assertFalse(stage.isFullScreen());
+                assertTrue(stage.isShowing());
+                press(controller, KeyCode.PLUS);
+                assertTrue(stage.isFullScreen());
+                press(controller, KeyCode.MINUS);
+                assertFalse(stage.isFullScreen());
+                assertTrue(stage.isShowing());
+                assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
+            } finally {
+                stage.close();
+                windows.getPrimaryStage().close();
+            }
+            return null;
+        });
+    }
+
+    private Round newRound(int width, int height) {
+        Game game = new Game(width, height, false, 'N');
+        Obstacle obstacles = new Obstacle(width, height);
+        Snake snake = new Snake(width, height, false, obstacles);
+        Coin coin = new Coin(width, height, snake, obstacles) {
+            @Override
+            public Point getPos() {
+                return new Point(2, 2);
+            }
+        };
+        GameView view = new GameView(game);
+        Scene scene = new Scene(new StackPane(), width * 20, height * 20 + 40);
+        view.makeScene(scene, snake, coin);
+        return new Round(game, snake, coin, obstacles, view, scene);
+    }
+
+    private void resize(Round round, double width, double height) {
+        Pane root = (Pane) round.scene().getRoot();
+        root.resize(width, height);
+        root.applyCss();
+        root.layout();
+        root.applyCss();
+    }
+
+    private void assertLayout(Round round, double width, double height,
+                              double boardWidth, double boardHeight) {
+        GameView view = round.view();
+        assertEquals(boardWidth, view.gridCanvas.getWidth(), 0.01);
+        assertEquals(boardHeight, view.gridCanvas.getHeight(), 0.01);
+        assertEquals((width - boardWidth) / 2, view.gridCanvas.getLayoutX(), 0.01);
+        double totalHeight = boardHeight + view.scoreLabel.getHeight();
+        assertEquals((height - totalHeight) / 2, view.gridCanvas.getLayoutY(), 0.01);
+        assertEquals(view.gridCanvas.getLayoutY() + boardHeight, view.scoreLabel.getLayoutY(), 0.01);
+        assertTrue(view.scoreLabel.getLayoutY() + view.scoreLabel.getHeight() <= height + 0.01);
+    }
+
+    private void assertLabelWithinBoard(Label label, GameView view) {
+        assertEquals(view.gridCanvas.getLayoutX(), label.getLayoutX(), 0.01);
+        assertEquals(view.gridCanvas.getWidth(), label.getWidth(), 0.01);
+        assertTrue(label.getLayoutY() >= view.gridCanvas.getLayoutY());
+        assertTrue(label.getLayoutY() + label.getHeight()
+                <= view.gridCanvas.getLayoutY() + view.gridCanvas.getHeight());
+    }
+
+    private void press(GameController controller, KeyCode key) {
+        controller.handle(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
+    }
+
+    private Timeline timer(GameController controller) throws ReflectiveOperationException {
+        var field = GameController.class.getDeclaredField("animation");
+        field.setAccessible(true);
+        return (Timeline) field.get(controller);
+    }
+}
