@@ -4,21 +4,34 @@ import javafx.scene.image.Image;
 
 import java.awt.*;
 import java.util.Random;
+import java.util.ArrayList;
 
 public class Coin {
     private Point pos;
-    private Image image = new Image("resources/views/res/redcoin.png");
+    private static final Image image = new Image("resources/views/res/redcoin.png", 64, 64, true, false);
 
     public Coin(int x, int y, Snake snek, Obstacle obstacle) {
-        int tx;
-        int ty;
-        do {
-            Random rnd = new Random();
+        this(x, y, snek, obstacle, null);
+    }
 
-            tx = rnd.nextInt(x);
-            ty = rnd.nextInt(y);
-            pos = new Point(tx, ty);
-        } while (snek.getHead().equals(pos) || snek.getBody().contains(pos) || obstacle.getObstacles().contains(pos));
+    public Coin(int x, int y, Snake snek, Obstacle obstacle, Point reservedPosition) {
+        var occupied = new java.util.HashSet<>(snek.getBody());
+        occupied.add(snek.getHead());
+        occupied.addAll(obstacle.getObstacles());
+        occupied.add(reservedPosition);
+        var available = new ArrayList<Point>();
+        for (int column = 0; column < x; column++) {
+            for (int row = 0; row < y; row++) {
+                Point cell = new Point(column, row);
+                if (!occupied.contains(cell)) {
+                    available.add(cell);
+                }
+            }
+        }
+        if (available.isEmpty()) {
+            throw new IllegalStateException("No free cell for a scoring coin");
+        }
+        pos = available.get(new Random().nextInt(available.size()));
     }
 
     public Point getPos() {

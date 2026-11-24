@@ -19,9 +19,14 @@ public class Obstacle {
     }
 
     public void newObstacles(Snake snek, Coin coin, int amount) {
+        newObstacles(snek, coin, amount, null);
+    }
+
+    public void newObstacles(Snake snek, Coin coin, int amount, Point reservedPosition) {
         var occupied = new HashSet<>(snek.getBody()); // Use occupied.contains(cell) to tell whether a cell is already taken. Compile all snake body, head and coins to hashset.
         occupied.add(snek.getHead());
         occupied.add(coin.getPos());
+        occupied.add(reservedPosition);
         occupied.addAll(obstacles);
 
         var available = new ArrayList<Point>(); //Loop through the whole board and record free spaces.
