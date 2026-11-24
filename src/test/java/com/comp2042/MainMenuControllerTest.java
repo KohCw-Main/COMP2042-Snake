@@ -1,13 +1,22 @@
 package com.comp2042;
 
+import java.nio.file.Path;
+import java.util.List;
+
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.layout.VBox;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static com.comp2042.FxTestSupport.onFxThread;
 import static org.junit.jupiter.api.Assertions.*;
 
 class MainMenuControllerTest {
+    @TempDir
+    Path directory;
+
     @Test
     void menuWindowCanBeResized() throws Exception {
         onFxThread(() -> {
@@ -23,35 +32,68 @@ class MainMenuControllerTest {
     }
 
     @Test
-    void appliesMenuDefaultsAndAllDifficultyAndPowerUpSelections() throws Exception {
+    void mainMenuContainsOnlyTheTitleAndThreeOrderedButtons() throws Exception {
         onFxThread(() -> {
-            MainMenuController controller = new MainMenuController();
-            var menu = controller.createMenu();
-            new Scene(menu);
+            MenuProbe controller = new MenuProbe(new LeaderboardStore(directory.resolve("scores.csv")));
+            VBox menu = controller.createMenu();
+            new Scene(menu, 550, 400);
             menu.applyCss();
             menu.layout();
-            Button difficulty = (Button) menu.lookup("#difficultyChoice");
-            Button powerUps = (Button) menu.lookup("#powerUps");
 
-            assertEquals("Difficulty: Normal", difficulty.getText());
+            assertEquals("Snake Game", ((Label) menu.lookup("#title")).getText());
+            List<Button> buttons = menu.getChildren().stream()
+                    .filter(Button.class::isInstance).map(Button.class::cast).toList();
+            assertEquals(List.of("Play", "Power-ups: On", "Quit"),
+                    buttons.stream().map(Button::getText).toList());
+            assertEquals(4, menu.getChildren().size());
             assertTrue(controller.createGame().isPowerUp());
-
-            for (String choice : new String[]{"Normal", "Hard", "Easy"}) {
-                assertEquals("Difficulty: " + choice, difficulty.getText());
-                for (boolean enabled : new boolean[]{true, false}) {
-                    Game game = controller.createGame();
-                    assertEquals(choice.equals("Easy"), game.isNoBorder());
-                    assertEquals(choice.equals("Hard") ? 10.4 : 6.8, game.getSpeed());
-                    assertEquals(enabled, game.isPowerUp());
-                    powerUps.fire();
+            for (int i = 0; i < buttons.size(); i++) {
+                Button button = buttons.get(i);
+                assertTrue(button.getBoundsInParent().getMinX() >= 0);
+                assertTrue(button.getBoundsInParent().getMaxX() <= menu.getWidth());
+                assertTrue(button.getBoundsInParent().getMinY() >= 0);
+                assertTrue(button.getBoundsInParent().getMaxY() <= menu.getHeight());
+                if (i > 0) {
+                    assertTrue(buttons.get(i - 1).getBoundsInParent().getMaxY()
+                            < button.getBoundsInParent().getMinY());
                 }
-                difficulty.fire();
             }
-            assertEquals("Difficulty: Normal", difficulty.getText());
-            assertEquals("Power-ups: On", powerUps.getText());
-            assertTrue(difficulty.getBoundsInParent().getMaxY()
-                    < powerUps.getBoundsInParent().getMinY());
             return null;
         });
+    }
+
+    @Test
+    void powerUpButtonTogglesBothTheSettingAndItsTextAndQuitUsesTheExitAction() throws Exception {
+        onFxThread(() -> {
+            MenuProbe controller = new MenuProbe(new LeaderboardStore(directory.resolve("scores.csv")));
+            VBox menu = controller.createMenu();
+            new Scene(menu);
+            Button powerUps = (Button) menu.lookup("#powerUps");
+
+            powerUps.fire();
+            assertEquals("Power-ups: Off", powerUps.getText());
+            assertFalse(controller.createGame().isPowerUp());
+
+            powerUps.fire();
+            assertEquals("Power-ups: On", powerUps.getText());
+            assertTrue(controller.createGame().isPowerUp());
+
+            ((Button) menu.lookup("#quit")).fire();
+            assertTrue(controller.quitRequested);
+            return null;
+        });
+    }
+
+    private static final class MenuProbe extends MainMenuController {
+        private boolean quitRequested;
+
+        MenuProbe(LeaderboardStore store) {
+            super(store);
+        }
+
+        @Override
+        public void handleQuit() {
+            quitRequested = true;
+        }
     }
 }

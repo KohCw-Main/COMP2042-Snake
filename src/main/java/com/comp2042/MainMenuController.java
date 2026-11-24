@@ -1,99 +1,174 @@
 package com.comp2042;
 
+import java.io.IOException;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.layout.VBox;
-
-import javafx.geometry.Pos;
-import javafx.scene.Scene;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 public class MainMenuController {
 
     private static final int X_VALUE = 20;
     private static final int Y_VALUE = 20;
+    private static final DateTimeFormatter SCORE_DATE = DateTimeFormatter
+            .ofPattern("dd MMM yyyy HH:mm").withZone(ZoneId.systemDefault());
 
-    private final String[] difficulties = {"Easy", "Normal", "Hard"};
-    private int difficultyIndex = 1;
+    private final LeaderboardStore leaderboard;
+    private final ViewManager viewManager = Main.getViewManager();
+    private char difficulty = 'N';
     private boolean powerUpsEnabled = true;
     private GameMode mode = GameMode.CLASSIC;
+    private VBox menu;
+    private Scene gameScene;
+
+    public MainMenuController() {
+        this(new LeaderboardStore());
+    }
+
+    MainMenuController(LeaderboardStore leaderboard) {
+        this.leaderboard = leaderboard;
+    }
 
     public VBox createMenu() {
-        Label title = new Label("Snake Game");
-        title.setId("title");
+        if (menu == null) {
+            menu = new VBox(18);
+            menu.setAlignment(Pos.CENTER);
+            menu.setPadding(new Insets(20));
+            menu.setPrefSize(550, 400);
+            menu.getStylesheets().add(
+                    Main.class.getResource("/resources/views/styling.css").toExternalForm());
+        }
+        showMainMenu();
+        return menu;
+    }
 
-        Button difficulty = new Button("Difficulty: " + difficulties[difficultyIndex]);
-        difficulty.setId("difficultyChoice");
-        difficulty.setOnAction(event -> {
-            difficultyIndex = (difficultyIndex + 1) % difficulties.length;
-            difficulty.setText("Difficulty: " + difficulties[difficultyIndex]);
-        });
-
-        
-
-        String classicDescription = "Fill the board. Easy: no hazards.\n"
-                + "Normal/Hard: silver at " + Game.CLASSIC_HAZARD_SCORE + " points.\n"
-                + "Hard: meteors join the obstacles.";
-        Label modeDescription = new Label(classicDescription);
-        modeDescription.setId("modeDescription");
-        modeDescription.setStyle("-fx-font-family: Arial; -fx-font-size: 13px; -fx-text-alignment: center;");
-        modeDescription.setAlignment(Pos.CENTER);
-
-        Button modeChoice = new Button("Mode: Classic");
-        modeChoice.setId("gameModeChoice");
-        modeChoice.setOnAction(event -> {
-            mode = mode == GameMode.CLASSIC ? GameMode.UNLIMITED : GameMode.CLASSIC;
-            modeChoice.setText(mode == GameMode.CLASSIC ? "Mode: Classic" : "Mode: Unlimited");
-            difficulty.setVisible(mode == GameMode.CLASSIC);
-            difficulty.setManaged(mode == GameMode.CLASSIC);
-            modeDescription.setText(mode == GameMode.CLASSIC
-                    ? classicDescription
-                    : "Every 50 points advances a stage.\nLength limit: 40. Survive as long as you can.");
-        });
-
-        Button powerUps = new Button("Power-ups: On");
-        powerUps.setId("powerUps");
+    private void showMainMenu() {
+        Button powerUps = menuButton("powerUps", powerUpText(), () -> { });
         powerUps.setOnAction(event -> {
             powerUpsEnabled = !powerUpsEnabled;
-            powerUps.setText("Power-ups: " + (powerUpsEnabled ? "On" : "Off"));
+            powerUps.setText(powerUpText());
         });
+        showScreen("Snake Game",
+                menuButton("play", "Play", this::showModeSelection),
+                powerUps,
+                menuButton("quit", "Quit", this::handleQuit));
+    }
 
-        Button start = new Button("Start");
-        start.setOnAction(event -> handleStart());
-        for (Button button : new Button[]{modeChoice, difficulty, powerUps, start}) {
-            button.getStyleClass().add("startAndQuitBtn");
-            button.setStyle("-fx-background-size: 100% 100%;");
-            button.setMinSize(290, 44);
-            button.setPrefSize(290, 44);
-            button.setMaxSize(290, 44);
+    private String powerUpText() {
+        return "Power-ups: " + (powerUpsEnabled ? "On" : "Off");
+    }
+
+    private void showModeSelection() {
+        showScreen("Snake Game",
+                menuButton("classicMode", "Classic mode", this::showClassicMenu),
+                menuButton("unlimitedMode", "Unlimited mode", this::showUnlimitedMenu),
+                menuButton("back", "Back", this::showMainMenu));
+    }
+
+    private void showClassicMenu() {
+        mode = GameMode.CLASSIC;
+        showScreen("Classic",
+                menuButton("easy", "Easy", () -> startClassic('E')),
+                menuButton("normal", "Normal", () -> startClassic('N')),
+                menuButton("hard", "Hard", () -> startClassic('H')),
+                menuButton("back", "Back", this::showModeSelection));
+    }
+
+    private void startClassic(char selectedDifficulty) {
+        mode = GameMode.CLASSIC;
+        difficulty = selectedDifficulty;
+        handleStart();
+    }
+
+    private void showUnlimitedMenu() {
+        mode = GameMode.UNLIMITED;
+        showScreen("Unlimited",
+                menuButton("newGame", "New game", this::handleStart),
+                menuButton("leaderboard", "Leaderboard", this::showLeaderboard),
+                menuButton("back", "Back", this::showModeSelection));
+    }
+
+    private void showLeaderboard() {
+        VBox scores = new VBox(8);
+        scores.setId("leaderboardScores");
+        scores.setAlignment(Pos.TOP_CENTER);
+        try {
+            var entries = leaderboard.load();
+            if (entries.isEmpty()) {
+                Label empty = scoreLabel("No scores yet");
+                empty.setId("leaderboardEmpty");
+                scores.getChildren().add(empty);
+            } else {
+                for (int i = 0; i < entries.size(); i++) {
+                    var entry = entries.get(i);
+                    scores.getChildren().add(scoreLabel((i + 1) + ".   " + entry.scoreText()
+                            + "   " + SCORE_DATE.format(entry.playedAt())));
+                }
+            }
+        } catch (IOException failure) {
+            scores.getChildren().add(scoreLabel("Scores unavailable"));
         }
+        ScrollPane scoreList = new ScrollPane(scores);
+        scoreList.setFitToWidth(true);
+        scoreList.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scoreList.setPrefSize(350, 180);
+        scoreList.setMinHeight(120);
+        scoreList.setMaxSize(350, 180);
+        showScreen("Leaderboard", scoreList,
+                menuButton("back", "Back", this::showUnlimitedMenu));
+    }
 
-        VBox menu = new VBox(18, title, modeChoice, difficulty, powerUps, modeDescription, start);
-        menu.setAlignment(Pos.CENTER);
-        menu.setPrefSize(550, 400);
-        menu.getStylesheets().add(
-                Main.class.getResource("/resources/views/styling.css").toExternalForm());
-        return menu;
+    private Label scoreLabel(String text) {
+        Label label = new Label(text);
+        label.setStyle("-fx-font-family: Arial; -fx-font-size: 14px;");
+        return label;
+    }
+
+    private void showScreen(String heading, Node... content) {
+        Label title = new Label(heading);
+        title.setId("title");
+        menu.getChildren().setAll(title);
+        menu.getChildren().addAll(content);
+    }
+
+    private Button menuButton(String id, String text, Runnable action) {
+        Button button = new Button(text);
+        button.setId(id);
+        button.setOnAction(event -> action.run());
+        button.getStyleClass().add("startAndQuitBtn");
+        button.setStyle("-fx-background-size: 100% 100%;");
+        button.setMinSize(290, 44);
+        button.setPrefSize(290, 44);
+        button.setMaxSize(290, 44);
+        return button;
     }
 
     Game createGame() {
         return new Game(X_VALUE, Y_VALUE, powerUpsEnabled,
-                mode == GameMode.CLASSIC ? difficulties[difficultyIndex].charAt(0) : 'N', mode);
+                mode == GameMode.CLASSIC ? difficulty : 'N', mode);
     }
-
-    private Scene gameScene;
-
-    private ViewManager viewManager = Main.getViewManager();
 
     public void handleStart() {
         viewManager.initGameStage();
-
         Stage gameStage = viewManager.getGameStage();
         launchSnake(gameStage);
         gameStage.setScene(gameScene);
-        viewManager.getPrimaryStage().close();
         gameStage.show();
+        viewManager.getPrimaryStage().hide();
+    }
+
+    public void handleQuit() {
+        Platform.exit();
     }
 
     private void launchSnake(Stage gameStage) {
@@ -101,19 +176,25 @@ public class MainMenuController {
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
         Snake snek = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
-
         GameView gameView = new GameView(game);
-        GameController controller = new GameController(snek, coin, game, gameView, obstacle, gameStage);
+        GameController controller = new GameController(snek, coin, game, gameView,
+                obstacle, gameStage, this::saveUnlimitedScore);
 
         StackPane gamePane = new StackPane();
         gameScene = new Scene(gamePane, game.getWidth() * game.getMultiplier()
                 + GameView.PANEL_GAP + GameView.PANEL_WIDTH,
                 game.getHeight() * game.getMultiplier() + GameView.SCORE_HEIGHT);
-
         gameScene.setOnKeyPressed(controller::handle);
-
         gameView.makeScene(gameScene, snek, coin);
         controller.startRound();
+    }
+
+    private void saveUnlimitedScore(double score) {
+        try {
+            leaderboard.recordScore(score);
+        } catch (IOException failure) {
+            System.err.println("Unable to save Unlimited score: " + failure.getMessage());
+        }
     }
 
     public ViewManager getViewManager() {

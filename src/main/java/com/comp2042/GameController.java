@@ -1,6 +1,7 @@
 package com.comp2042;
 
 import java.util.Random;
+import java.util.function.DoubleConsumer;
 
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -23,6 +24,9 @@ public class GameController {
     private boolean keyPressed = false;
 
     private final Random random;
+    private final DoubleConsumer scoreRecorder;
+    private boolean roundStarted;
+    private boolean scoreRecorded;
     private PowerUpPickup pickup;
     private boolean obstaclesIntroduced;
     private boolean classicSilverSpawned;
@@ -31,9 +35,20 @@ public class GameController {
         this(snek, coin, game, gameView, obstacle, stage, new Random());
     }
 
+    public GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                          Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder) {
+        this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder);
+    }
+
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random) {
+        this(snek, coin, game, gameView, obstacle, stage, random, score -> { });
+    }
+
+    GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                   Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder) {
         this.random = random;
+        this.scoreRecorder = scoreRecorder;
         this.snek = snek;
         this.coin = coin;
         this.gameView = gameView;
@@ -42,7 +57,10 @@ public class GameController {
 
         this.obstacle = obstacle;
         if (stage != null) { // Checks if controller have a game window and registers a callback with the game window.
-            stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> animation.stop()); // Callback that checks if game is closed or open. If closed, stops game timer.
+            stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+                animation.stop();
+                finishRound();
+            });
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
@@ -55,6 +73,7 @@ public class GameController {
     private void tick() {
         if (snek.getDead() || game.gameWon()) {
             animation.stop();
+            finishRound();
             return;
         }
 
@@ -120,11 +139,21 @@ public class GameController {
         gameView.updateScoreLabel();
         if (snek.getDead() || game.gameWon()) {
             animation.stop();
+            finishRound();
+        }
+    }
+
+    private void finishRound() {
+        if (game.getMode() == GameMode.UNLIMITED && !scoreRecorded
+                && (roundStarted || snek.getDead() || game.getScorePoints() > 0)) {
+            scoreRecorded = true;
+            scoreRecorder.accept(game.getScorePoints());
         }
     }
 
     public void handle(KeyEvent event) {
         if (event.getCode().isArrowKey()) {
+            roundStarted = true;
             gameView.showShieldBlocked(false);
             animation.play();
         }
@@ -183,6 +212,7 @@ public class GameController {
 
         animation.jumpTo(Duration.ZERO);
         animation.stop();
+        finishRound();
 
         obstacle.reset(); //Reset obstacles to default empty state before coins are spawned.
         snek = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
@@ -192,6 +222,8 @@ public class GameController {
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
+        roundStarted = false;
+        scoreRecorded = false;
         pickup = null;
         obstaclesIntroduced = false;
         classicSilverSpawned = false;
