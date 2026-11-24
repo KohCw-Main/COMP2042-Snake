@@ -87,6 +87,7 @@ public class GameView {
             return;
         }
 
+        // Calculates board's original pixel width and height, reserves space for score and stores the aspect ratio.
         double logicalWidth = game.getWidth() * game.getMultiplier();
         double logicalHeight = game.getHeight() * game.getMultiplier();
         renderScale = Math.min(width / logicalWidth, height / (logicalHeight + SCORE_HEIGHT));
@@ -96,6 +97,7 @@ public class GameView {
         double left = (width - boardWidth) / 2;
         double top = (height - boardHeight - scoreHeight) / 2;
 
+        // When enlarged or minimized, redraw the game board and reposition it.
         gridCanvas.setWidth(boardWidth);
         gridCanvas.setHeight(boardHeight);
         gridCanvas.relocate(left, top);
