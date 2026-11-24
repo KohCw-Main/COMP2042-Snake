@@ -27,7 +27,7 @@ class GameViewResizeTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"800,440,400,400", "440,880,440,440", "800,880,800,800", "320,360,320,320"})
+    @CsvSource({"800,440,400,400", "596,880,400,400", "1192,880,800,800", "560,400,363.6363636,363.6363636", "596,440,400,400"})
     void fitsAndCentersTheBoardAndScore(double width, double height,
                                        double boardWidth, double boardHeight) throws Exception {
         onFxThread(() -> {
@@ -46,9 +46,9 @@ class GameViewResizeTest {
     void preservesRectangularBoards() throws Exception {
         onFxThread(() -> {
             Round round = newRound(30, 20);
-            resize(round, 1200, 880);
+            resize(round, 1592, 880);
 
-            assertLayout(round, 1200, 880, 1200, 800);
+            assertLayout(round, 1592, 880, 1200, 800);
             assertEquals(30, round.game().getWidth());
             assertEquals(20, round.game().getHeight());
             return null;
@@ -61,7 +61,7 @@ class GameViewResizeTest {
             Round round = newRound(20, 20);
             round.obstacles().getObstacles().add(new Point(3, 3));
             round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
-            resize(round, 800, 880);
+            resize(round, 1192, 880);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
 
             assertEquals(Color.BLACK, pixels.getPixelReader().getColor(140, 140));
@@ -86,13 +86,13 @@ class GameViewResizeTest {
             }
             round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
             Point pausedHead = round.snake().getHead();
-            resize(round, 800, 880);
+            resize(round, 1192, 880);
             assertEquals(pausedHead, round.snake().getHead());
             assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
 
             press(controller, KeyCode.TAB);
             resize(round, 800, 440);
-            resize(round, 800, 880);
+            resize(round, 1192, 880);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
             assertNotEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 420),
                     "The restarted snake must be rendered at the center");
@@ -168,7 +168,7 @@ class GameViewResizeTest {
             }
         };
         GameView view = new GameView(game);
-        Scene scene = new Scene(new StackPane(), width * 20, height * 20 + 40);
+        Scene scene = new Scene(new StackPane(), width * 20 + GameView.PANEL_GAP + GameView.PANEL_WIDTH, height * 20 + GameView.SCORE_HEIGHT);
         view.makeScene(scene, snake, coin);
         return new Round(game, snake, coin, obstacles, view, scene);
     }
@@ -186,7 +186,17 @@ class GameViewResizeTest {
         GameView view = round.view();
         assertEquals(boardWidth, view.gridCanvas.getWidth(), 0.01);
         assertEquals(boardHeight, view.gridCanvas.getHeight(), 0.01);
-        assertEquals((width - boardWidth) / 2, view.gridCanvas.getLayoutX(), 0.01);
+        double scale = boardWidth / (round.game().getWidth() * round.game().getMultiplier());
+        double panelWidth = GameView.PANEL_WIDTH * scale;
+        double panelGap = GameView.PANEL_GAP * scale;
+        double totalWidth = boardWidth + panelGap + panelWidth;
+        assertEquals((width - totalWidth) / 2, view.gridCanvas.getLayoutX(), 0.01);
+        var panel = round.scene().getRoot().lookup("#powerUpPanel");
+        assertNotNull(panel);
+        assertEquals(view.gridCanvas.getLayoutX() + boardWidth + panelGap,
+                panel.getBoundsInParent().getMinX(), 0.01);
+        assertEquals(panelWidth, panel.getBoundsInParent().getWidth(), 0.01);
+        assertTrue(panel.getBoundsInParent().getMaxX() <= width + 0.01);
         double totalHeight = boardHeight + view.scoreLabel.getHeight();
         assertEquals((height - totalHeight) / 2, view.gridCanvas.getLayoutY(), 0.01);
         assertEquals(view.gridCanvas.getLayoutY() + boardHeight, view.scoreLabel.getLayoutY(), 0.01);

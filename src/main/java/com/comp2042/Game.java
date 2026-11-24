@@ -1,6 +1,7 @@
 package com.comp2042;
 
 import javafx.scene.paint.Color;
+import java.math.BigDecimal;
 
 public class Game {
     private Color color = Color.web("feffe4");
@@ -9,10 +10,11 @@ public class Game {
     private int score;
     private int maxScore;
     private double multiplier;
-    private int scorePoints;
+    private long scoreTenths;
     private double speed;
     private boolean powerUp;
     private boolean noBorder;
+    private final PowerUpState powerUps = new PowerUpState();
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
         if (difficulty == 'E') {
@@ -49,6 +51,10 @@ public class Game {
         this.maxScore -= num; //Includes the silver coin itself 
     }
 
+    public void incMaxScore(int num) {
+        maxScore += num;
+    }
+
     public int getWidth() {
         return width;
     }
@@ -58,8 +64,9 @@ public class Game {
     }
 
     public void resetScore() { // resetScore now initializes score and scorepoints to default each time you start a new game.
+        powerUps.reset();
         score = 0;
-        scorePoints = 0;
+        scoreTenths = 0;
         maxScore = width * height - 2;
     }
 
@@ -72,11 +79,19 @@ public class Game {
     }
 
     public void addPoints(int n) {
-        scorePoints += n;
+        scoreTenths += Math.round(n * powerUps.getScoreMultiplier() * 10);
     }
 
-    public int getScorePoints() {
-        return scorePoints;
+    public double getScorePoints() {
+        return scoreTenths / 10.0;
+    }
+
+    public String getScoreText() {
+        return BigDecimal.valueOf(scoreTenths, 1).stripTrailingZeros().toPlainString();
+    }
+
+    public PowerUpState getPowerUps() {
+        return powerUps;
     }
 
     public boolean isPowerUp() {
