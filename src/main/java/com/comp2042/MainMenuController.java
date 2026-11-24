@@ -17,6 +17,7 @@ public class MainMenuController {
     private final String[] difficulties = {"Easy", "Normal", "Hard"};
     private int difficultyIndex = 1;
     private boolean powerUpsEnabled = true;
+    private GameMode mode = GameMode.CLASSIC;
 
     public VBox createMenu() {
         Label title = new Label("Snake Game");
@@ -29,6 +30,20 @@ public class MainMenuController {
             difficulty.setText("Difficulty: " + difficulties[difficultyIndex]);
         });
 
+        
+
+        Button modeChoice = new Button("Mode: Classic");
+        modeChoice.setId("gameModeChoice");
+        modeChoice.setOnAction(event -> {
+            mode = mode == GameMode.CLASSIC ? GameMode.UNLIMITED : GameMode.CLASSIC;
+            modeChoice.setText(mode == GameMode.CLASSIC ? "Mode: Classic" : "Mode: Unlimited");
+            difficulty.setVisible(mode == GameMode.CLASSIC);
+            difficulty.setManaged(mode == GameMode.CLASSIC);
+            modeDescription.setText(mode == GameMode.CLASSIC
+                    ? classicDescription
+                    : "Every 50 points advances a stage.\nLength limit: 40. Survive as long as you can.");
+        });
+
         Button powerUps = new Button("Power-ups: On");
         powerUps.setId("powerUps");
         powerUps.setOnAction(event -> {
@@ -38,7 +53,7 @@ public class MainMenuController {
 
         Button start = new Button("Start");
         start.setOnAction(event -> handleStart());
-        for (Button button : new Button[]{difficulty, powerUps, start}) {
+        for (Button button : new Button[]{modeChoice, difficulty, powerUps, start}) {
             button.getStyleClass().add("startAndQuitBtn");
             button.setStyle("-fx-background-size: 100% 100%;");
             button.setMinSize(290, 44);
@@ -46,7 +61,7 @@ public class MainMenuController {
             button.setMaxSize(290, 44);
         }
 
-        VBox menu = new VBox(18, title, difficulty, powerUps, start);
+        VBox menu = new VBox(18, title, modeChoice, difficulty, powerUps, modeDescription, start);
         menu.setAlignment(Pos.CENTER);
         menu.setPrefSize(550, 400);
         menu.getStylesheets().add(
@@ -56,7 +71,7 @@ public class MainMenuController {
 
     Game createGame() {
         return new Game(X_VALUE, Y_VALUE, powerUpsEnabled,
-                difficulties[difficultyIndex].charAt(0));
+                mode == GameMode.CLASSIC ? difficulties[difficultyIndex].charAt(0) : 'N', mode);
     }
 
     private Scene gameScene;
@@ -90,6 +105,7 @@ public class MainMenuController {
         gameScene.setOnKeyPressed(controller::handle);
 
         gameView.makeScene(gameScene, snek, coin);
+        controller.startRound();
     }
 
     public ViewManager getViewManager() {

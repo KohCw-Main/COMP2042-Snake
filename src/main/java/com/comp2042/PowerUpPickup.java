@@ -46,7 +46,7 @@ public class PowerUpPickup {
         }
         int roll = random.nextInt(100);
         for (PowerUpType type : PowerUpType.values()) {
-            roll -= type.getSpawnPercent();
+            roll -= type.getSpawnPercent(game.getMode());
             if (roll < 0) {
                 if ((type == PowerUpType.WRAP && game.isNoBorder())
                         || (type == PowerUpType.BREAK && obstacles.getObstacles().isEmpty())) {

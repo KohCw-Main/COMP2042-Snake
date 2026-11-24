@@ -2,6 +2,7 @@ package com.comp2042;
 
 import java.awt.Point;
 import java.util.ArrayList;
+import java.util.function.Predicate;
 
 
 public class Snake {
@@ -30,6 +31,10 @@ public class Snake {
 
     /** Returns false when a collision prevents movement, including a shielded hit. */
     public boolean tryMove(char dir, PowerUpState effects) {
+        return tryMove(dir, effects, position -> false);
+    }
+
+    public boolean tryMove(char dir, PowerUpState effects, Predicate<Point> danger) {
         if (dead) {
             return false;
         }
@@ -66,21 +71,30 @@ public class Snake {
             obstacle.getObstacles().removeIf(head::equals);
         }
         boolean hitBody = body.size() > 4 && hitSelf() && !body.get(0).equals(head);
-        if (borderControl() || obstacle.getObstacles().contains(head) || hitBody) {
+        if (borderControl() || obstacle.getObstacles().contains(head) || hitBody || danger.test(head)) {
             head.setLocation(previousHead);
             snakeDir = previousDirection;
             body.remove(body.size() - 1);
-            dead = effects == null || !effects.consumeShield();
+            takeHit(effects);
             return false;
         }
         return true;
     }
 
+    public void takeHit(PowerUpState effects) {
+        dead = effects == null || !effects.consumeShield();
+    }
+
     public boolean ateCoin(Point coinPosition) {
-        if (!head.equals(coinPosition)) {
+        return ateCoin(coinPosition, Integer.MAX_VALUE);
+    }
+
+    public boolean ateCoin(Point coinPosition, int maxLength) {
+        boolean collected = head.equals(coinPosition);
+        if (!collected || body.size() + 1 > maxLength) {
             body.remove(0);
         }
-        return head.equals(coinPosition);
+        return collected;
     }
 
     private boolean borderControl() {
