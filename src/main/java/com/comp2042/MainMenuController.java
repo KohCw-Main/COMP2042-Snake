@@ -32,6 +32,14 @@ public class MainMenuController {
 
         
 
+        String classicDescription = "Fill the board. Easy: no hazards.\n"
+                + "Normal/Hard: silver at " + Game.CLASSIC_HAZARD_SCORE + " points.\n"
+                + "Hard: meteors join the obstacles.";
+        Label modeDescription = new Label(classicDescription);
+        modeDescription.setId("modeDescription");
+        modeDescription.setStyle("-fx-font-family: Arial; -fx-font-size: 13px; -fx-text-alignment: center;");
+        modeDescription.setAlignment(Pos.CENTER);
+
         Button modeChoice = new Button("Mode: Classic");
         modeChoice.setId("gameModeChoice");
         modeChoice.setOnAction(event -> {
