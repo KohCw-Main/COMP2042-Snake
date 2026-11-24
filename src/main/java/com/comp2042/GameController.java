@@ -60,7 +60,7 @@ public class GameController {
                 snek.move('D');
             }
 
-            if (!snek.getDead() && snek.ateCoin(coin)) {
+            if (!snek.getDead() && snek.ateCoin(coin.getPos())) {
                 powerCoin();
                 game.incScore();
                 if (!game.gameWon()) {
