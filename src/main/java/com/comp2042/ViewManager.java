@@ -41,8 +41,8 @@ public class ViewManager {
         gameStage.setTitle("Snake Game");
         gameStage.getIcons().add(snakeLogo);
         gameStage.setResizable(true);
-        gameStage.setMinWidth(320);
-        gameStage.setMinHeight(360);
+        gameStage.setMinWidth(560);
+        gameStage.setMinHeight(400);
         gameStage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
         gameStage.setFullScreenExitHint("Press F11 or Escape to leave fullscreen");
     }

@@ -25,6 +25,15 @@ public class Snake {
     }
 
     public void move(char dir) {
+        tryMove(dir, null);
+    }
+
+    /** Returns false when a collision prevents movement, including a shielded hit. */
+    public boolean tryMove(char dir, PowerUpState effects) {
+        if (dead) {
+            return false;
+        }
+        int previousDirection = snakeDir;
         Point previousHead = new Point(head); // Copies previous head position, adds it to the body list. Can be used to undo position.
         body.add(previousHead);
         switch (dir) {
@@ -53,15 +62,18 @@ public class Snake {
         if (borderControl() && (ignoreBorders || noBorder)) { // Checks if snake head is out of bounds
             head.setLocation(Math.floorMod(head.x, gx), Math.floorMod(head.y, gy));
         }
-        // Check bounds and check if obstacle was in the way, and apply results
-        if (borderControl() || obstacle.getObstacles().contains(head)) {
+        if (effects != null && effects.hasBreak()) {
+            obstacle.getObstacles().removeIf(head::equals);
+        }
+        boolean hitBody = body.size() > 4 && hitSelf() && !body.get(0).equals(head);
+        if (borderControl() || obstacle.getObstacles().contains(head) || hitBody) {
             head.setLocation(previousHead);
-            dead = true;
+            snakeDir = previousDirection;
+            body.remove(body.size() - 1);
+            dead = effects == null || !effects.consumeShield();
+            return false;
         }
-
-        if (body.size() > 4 && hitSelf() && !body.get(0).equals(head)) {
-            dead = true;
-        }
+        return true;
     }
 
     public boolean ateCoin(Point coinPosition) {
