@@ -2,6 +2,7 @@ package com.comp2042;
 
 import java.util.Random;
 import java.util.function.DoubleConsumer;
+import java.util.function.LongSupplier;
 
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -25,6 +26,10 @@ public class GameController {
 
     private final Random random;
     private final DoubleConsumer scoreRecorder;
+    private final LongSupplier nanoTime;
+    private boolean springClockRunning;
+    private boolean updatingSpringClock;
+    private long lastSpringNanos;
     private boolean roundStarted;
     private boolean scoreRecorded;
     private PowerUpPickup pickup;
@@ -47,8 +52,15 @@ public class GameController {
 
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder) {
+        this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, System::nanoTime);
+    }
+
+    GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                   Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
+                   LongSupplier nanoTime) {
         this.random = random;
         this.scoreRecorder = scoreRecorder;
+        this.nanoTime = nanoTime;
         this.snek = snek;
         this.coin = coin;
         this.gameView = gameView;
@@ -64,11 +76,54 @@ public class GameController {
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
+        springClock.setCycleCount(Animation.INDEFINITE);
+        if (game.getMode() == GameMode.UNLIMITED) {
+            animation.statusProperty().addListener((property, previous, status) -> {
+                if (status == Animation.Status.RUNNING) {
+                    lastSpringNanos = nanoTime.getAsLong();
+                    springClockRunning = true;
+                    springClock.playFromStart();
+                } else {
+                    updateSpringClock();
+                    springClockRunning = false;
+                    springClock.stop();
+                }
+            });
+        }
         gameView.setPowerUpPickup(pickup);
     }
 
     private final Timeline animation = new Timeline(
             new KeyFrame(Duration.seconds(1), event -> tick()));
+
+    private final Timeline springClock = new Timeline(
+            new KeyFrame(Duration.millis(50), event -> updateSpringClock()));
+
+    /** Advances Spring from elapsed real gameplay time, independently of movement ticks. */
+    private void updateSpringClock() {
+        if (!springClockRunning || updatingSpringClock) {
+            return;
+        }
+        updatingSpringClock = true;
+        try {
+            long now = nanoTime.getAsLong();
+            double seconds = Math.max(0, (now - lastSpringNanos) / 1_000_000_000.0);
+            lastSpringNanos = now;
+            PowerUpState effects = game.getPowerUps();
+            game.getSpring().advance(seconds, effects.getSlowSeconds());
+            effects.advance(seconds);
+            animation.setRate(game.getSpeed() * effects.getSpeedFactor());
+            if (game.getSpring().isExpired()) {
+                snek.die();
+                animation.stop();
+                gameView.gameOver(snek);
+                finishRound();
+            }
+            gameView.refreshStatus();
+        } finally {
+            updatingSpringClock = false;
+        }
+    }
 
     private void tick() {
         if (snek.getDead() || game.gameWon()) {
@@ -79,7 +134,14 @@ public class GameController {
 
         PowerUpState effects = game.getPowerUps();
         double elapsed = 1.0 / animation.getRate();
-        effects.advance(elapsed);
+        if (game.getMode() == GameMode.UNLIMITED) {
+            updateSpringClock();
+            if (snek.getDead()) {
+                return;
+            }
+        } else {
+            effects.advance(elapsed);
+        }
         MeteorChallenge meteors = game.getMeteors();
         MeteorChallenge.Phase previousMeteorPhase = meteors.getPhase();
         meteors.advance(elapsed, obstacle);
@@ -118,7 +180,16 @@ public class GameController {
             if (snek.ateCoin(coin.getPos(), game.getMaxSnakeLength())) {
                 collectCoin();
                 game.incScore();
-                introduceObstacles();
+                boolean nextSpring = game.getMode() == GameMode.UNLIMITED && game.getSpring().isComplete();
+                if (nextSpring) {
+                    obstacle.reset();
+                    pickup = null;
+                    game.beginNextSpring();
+                    snek.ignoreBorders(false);
+                    gameView.showShieldBlocked(false);
+                } else {
+                    introduceObstacles();
+                }
                 if (!game.gameWon()) {
                     newCoin();
                     spawnPowerUp();
@@ -152,7 +223,7 @@ public class GameController {
     }
 
     public void handle(KeyEvent event) {
-        if (event.getCode().isArrowKey()) {
+        if (event.getCode().isArrowKey() && !snek.getDead() && !game.gameWon()) {
             roundStarted = true;
             gameView.showShieldBlocked(false);
             animation.play();
@@ -215,7 +286,7 @@ public class GameController {
         finishRound();
 
         obstacle.reset(); //Reset obstacles to default empty state before coins are spawned.
-        snek = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
+        snek = game.createSnake(obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
 
         animation.setRate(game.getSpeed());
@@ -259,19 +330,15 @@ public class GameController {
     }
 
     private void collectCoin() {
-        if (coin instanceof SilverCoin) {
-            if (game.getMode() == GameMode.CLASSIC) {
-                game.activateClassicHazards();
-                introduceObstacles();
-            } else {
-                int previousCount = obstacle.getObstacles().size();
-                obstacle.newObstacles(snek, coin,
-                        random.nextInt(game.getWidth() * game.getHeight() / 20) + 3,
-                        pickup == null ? null : pickup.getPos());
-                game.decMaxScore(obstacle.getObstacles().size() - previousCount);
-            }
+        if (coin instanceof SilverCoin && game.getMode() == GameMode.CLASSIC) {
+            game.activateClassicHazards();
+            introduceObstacles();
         }
         game.addPoints(coin.getPoints());
+        if (game.getMode() == GameMode.UNLIMITED) {
+            game.getSpring().collectCoin();
+            lastSpringNanos = nanoTime.getAsLong();
+        }
     }
 
     private void newCoin() {
@@ -288,9 +355,6 @@ public class GameController {
             } else {
                 coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
             }
-        } else if (game.isPowerUp() && game.areObstaclesEnabled()
-                && obstacle.getObstacles().isEmpty() && random.nextInt(12) == 4) {
-            coin = new SilverCoin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
         } else {
             coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
         }

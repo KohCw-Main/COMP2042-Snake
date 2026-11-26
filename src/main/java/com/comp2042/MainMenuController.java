@@ -174,7 +174,7 @@ public class MainMenuController {
     private void launchSnake(Stage gameStage) {
         Game game = createGame();
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
-        Snake snek = new Snake(game.getWidth(), game.getHeight(), game.isNoBorder(), obstacle);
+        Snake snek = game.createSnake(obstacle);
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
         GameView gameView = new GameView(game);
         GameController controller = new GameController(snek, coin, game, gameView,

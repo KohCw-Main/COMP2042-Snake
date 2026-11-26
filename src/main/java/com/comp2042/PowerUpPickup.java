@@ -41,7 +41,7 @@ public class PowerUpPickup {
     }
 
     static PowerUpType rollType(Game game, Obstacle obstacles, Random random) {
-        if (!game.isPowerUp()) {
+        if (!game.isPowerUp() || (game.getMode() == GameMode.UNLIMITED && !game.getSpring().isActive())) {
             return null;
         }
         int roll = random.nextInt(100);
