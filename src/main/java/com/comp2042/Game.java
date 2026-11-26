@@ -9,6 +9,7 @@ public class Game {
     public static final int CLASSIC_NORMAL_OBSTACLES = 10;
     public static final int CLASSIC_HARD_OBSTACLES = 14;
     public static final double CLASSIC_SPEED_FACTOR = 0.8;
+    public static final int UNLIMITED_SNAKE_LENGTH = 4;
     private final Color color = Color.web("feffe4");
     private final int width;
     private final int height;
@@ -21,6 +22,7 @@ public class Game {
     private final GameMode mode;
     private final PowerUpState powerUps = new PowerUpState();
     private final MeteorChallenge meteors;
+    private final SpringChallenge spring = new SpringChallenge();
     private boolean classicHazardsStarted;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
@@ -68,6 +70,7 @@ public class Game {
         classicHazardsStarted = false;
         score = 0;
         scoreTenths = 0;
+        spring.reset();
         maxScore = width * height - 2;
         updateMeteorRules();
         meteors.reset();
@@ -88,8 +91,7 @@ public class Game {
 
     private void updateMeteorRules() {
         if (mode == GameMode.UNLIMITED) {
-            double interval = Math.max(2, 6 - 0.5 * (getStage() - 3));
-            meteors.configure(getStage() >= 3, interval);
+            meteors.configure(false, 6);
         } else {
             meteors.configure(classicHazardsStarted && difficulty == 'H', difficulty == 'H' ? 4 : 6);
         }
@@ -124,15 +126,29 @@ public class Game {
     }
 
     public int getStage() {
-        return mode == GameMode.UNLIMITED ? Math.max(1, 1 + (int) (scoreTenths / 500)) : 1;
+        return mode == GameMode.UNLIMITED ? spring.getRoundNumber() : 1;
     }
 
-    public long getNextStageScore() {
-        return getStage() * 50L;
+    public SpringChallenge getSpring() {
+        return spring;
+    }
+
+    /** Starts the next Spring phase without clearing the run's total score. */
+    public void beginNextSpring() {
+        spring.nextRound();
+        powerUps.reset();
+        updateMeteorRules();
+        meteors.reset();
+    }
+
+    /** Creates the mode's initial snake: four segments in Unlimited, two in Classic. */
+    public Snake createSnake(Obstacle obstacles) {
+        return new Snake(width, height, isNoBorder(), obstacles,
+                mode == GameMode.UNLIMITED ? UNLIMITED_SNAKE_LENGTH : 2);
     }
 
     public boolean areObstaclesEnabled() {
-        return mode == GameMode.UNLIMITED ? getStage() >= 2 : classicHazardsStarted;
+        return mode == GameMode.CLASSIC && classicHazardsStarted;
     }
 
     public boolean isClassicSilverDue() {
@@ -153,12 +169,12 @@ public class Game {
     }
 
     public int getMaxSnakeLength() {
-        return mode == GameMode.UNLIMITED ? Math.min(40, maxScore + 1) : Integer.MAX_VALUE;
+        return mode == GameMode.UNLIMITED ? UNLIMITED_SNAKE_LENGTH : Integer.MAX_VALUE;
     }
 
     public double getSpeed() {
         if (mode == GameMode.UNLIMITED) {
-            return Math.min(20, 8.5 + 0.75 * (getStage() - 1));
+            return 8.5;
         }
         return Math.round((difficulty == 'H' ? 13 : 8.5) * CLASSIC_SPEED_FACTOR * 10) / 10.0;
     }

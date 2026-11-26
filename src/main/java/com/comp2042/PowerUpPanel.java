@@ -50,6 +50,12 @@ final class PowerUpPanel extends VBox {
                 "Move at half speed for 15 seconds.");
         breakRow = row("Break", breakIcon, breakStatus,
                 "Destroy blocks you touch for 5 seconds.");
+        if (game.getMode() == GameMode.UNLIMITED) {
+            modeStatus.setId("phaseProgress");
+            meteorStatus.setId("phaseTimer");
+            breakRow.setVisible(false);
+            breakRow.setManaged(false);
+        }
         scoreRow = row("Score", scoreIcon, scoreStatus,
                 "Multiply coin points for 30 seconds. Keep the strongest multiplier and refresh its timer.");
         instructions.setWrapText(true);
@@ -106,15 +112,15 @@ final class PowerUpPanel extends VBox {
     }
 
     private void updateMeteorStatus() {
+        if (game.getMode() == GameMode.UNLIMITED) {
+            updateSpringStatus();
+            return;
+        }
         MeteorChallenge meteors = game.getMeteors();
         String text;
         String color = "#b7c9b8";
         if (!meteors.isEnabled()) {
-            if (game.getMode() == GameMode.UNLIMITED) {
-                text = "Meteors unlock\nat Stage 3";
-            } else {
-                text = game.getDifficulty() == 'H' ? "Meteors after silver" : "Meteors off";
-            }
+            text = game.getDifficulty() == 'H' ? "Meteors after silver" : "Meteors off";
         } else {
             switch (meteors.getPhase()) {
                 case WARNING -> {
@@ -135,11 +141,34 @@ final class PowerUpPanel extends VBox {
         }
     }
 
+    private void updateSpringStatus() {
+        SpringChallenge spring = game.getSpring();
+        String color = "#b7c9b8";
+        if (spring.isExpired()) {
+            meteorStatus.setText("TIME UP");
+            color = "#ff9477";
+        } else if (spring.isComplete()) {
+            meteorStatus.setText("Spring complete");
+        } else if (!spring.isActive()) {
+            meteorStatus.setText("Collect a coin\nto begin");
+        } else {
+            meteorStatus.setText("Next coin: " + timerText(spring.getRemainingSeconds()));
+            if (spring.getRemainingSeconds() <= 3) {
+                color = "#ff9477";
+            }
+        }
+        String style = "-fx-font-size: 11px; -fx-text-fill: " + color + ";";
+        if (!style.equals(meteorStatus.getStyle())) {
+            meteorStatus.setStyle(style);
+        }
+    }
+
     void update() {
         PowerUpState effects = game.getPowerUps();
         if (game.getMode() == GameMode.UNLIMITED) {
-            modeStatus.setText("Unlimited / Stage " + game.getStage()
-                    + "\nNext stage: " + game.getNextStageScore());
+            SpringChallenge spring = game.getSpring();
+            modeStatus.setText("Unlimited / Spring\nRound " + spring.getRoundNumber()
+                    + "\nCoins: " + spring.getCoins() + " / " + SpringChallenge.COIN_GOAL);
         } else {
             String difficulty = switch (game.getDifficulty()) {
                 case 'E' -> "Easy";
@@ -170,6 +199,8 @@ final class PowerUpPanel extends VBox {
                 : "Inactive";
         updateRow(scoreRow, scoreStatus, scoreText, effects.getScoreSeconds() > 0);
         instructions.setText(shieldBlocked ? "Shield used.\nArrow key to resume"
-                : game.isPowerUp() ? "Collect icons to\nactivate effects." : "Special pickups off");
+                : game.isPowerUp() ? game.getMode() == GameMode.UNLIMITED
+                        ? "Spring bonus:\nMore power-ups" : "Collect icons to\nactivate effects."
+                : "Special pickups off");
     }
 }

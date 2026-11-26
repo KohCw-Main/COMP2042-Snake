@@ -23,73 +23,99 @@ class GameModeTest {
     }
 
     @Test
-    void unlimitedUnlocksObstaclesAndMeteorsAtScoreThresholds() {
+    void springStartsInactiveAndPointsDoNotUnlockOldHazardsOrSpeedStages() {
         Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+
         assertEquals(GameMode.UNLIMITED, game.getMode());
         assertEquals(1, game.getStage());
-        assertEquals(50, game.getNextStageScore());
+        assertEquals(0, game.getSpring().getCoins());
+        assertFalse(game.getSpring().isActive());
         assertEquals(8.5, game.getSpeed());
-        assertFalse(game.areObstaclesEnabled());
-        assertFalse(game.getMeteors().isEnabled());
+        assertEquals(4, game.getMaxSnakeLength());
+        assertFalse(game.isNoBorder());
 
-        game.addPoints(49);
+        for (int points : new int[]{50, 50, 2350}) {
+            game.addPoints(points);
+            assertEquals(1, game.getStage());
+            assertEquals(0, game.getSpring().getCoins());
+            assertFalse(game.getSpring().isActive());
+            assertEquals(8.5, game.getSpeed());
+            assertFalse(game.areObstaclesEnabled());
+            assertFalse(game.getMeteors().isEnabled());
+        }
+    }
+
+    @Test
+    void multiplierChangesAwardedPointsButEachCoinAdvancesSpringOnlyOnce() {
+        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+        game.getPowerUps().activate(PowerUpType.SCORE_2);
+
+        game.addPoints(5);
+        game.getSpring().collectCoin();
+
+        assertEquals(10, game.getScorePoints());
+        assertEquals(1, game.getSpring().getCoins());
         assertEquals(1, game.getStage());
-        game.addPoints(1);
+        assertTrue(game.getSpring().isActive());
+    }
 
+    @Test
+    void startingAnotherSpringKeepsTotalPointsButClearsProgressAndEffects() {
+        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+        game.addPoints(150);
+        for (int coin = 0; coin < 30; coin++) {
+            game.getSpring().collectCoin();
+        }
+        game.getPowerUps().activate(PowerUpType.SHIELD);
+        game.getPowerUps().activate(PowerUpType.WRAP);
+        game.getPowerUps().activate(PowerUpType.SLOW);
+        assertTrue(game.getSpring().isComplete());
+
+        game.beginNextSpring();
+
+        assertEquals(150, game.getScorePoints());
         assertEquals(2, game.getStage());
-        assertEquals(100, game.getNextStageScore());
-        assertEquals(9.25, game.getSpeed());
-        assertTrue(game.areObstaclesEnabled());
+        assertEquals(0, game.getSpring().getCoins());
+        assertFalse(game.getSpring().isActive());
+        assertFalse(game.getSpring().isExpired());
+        assertFalse(game.getPowerUps().hasShield());
+        assertFalse(game.getPowerUps().hasWrap());
+        assertEquals(0, game.getPowerUps().getSlowSeconds());
         assertFalse(game.getMeteors().isEnabled());
-
-        game.addPoints(50);
-
-        assertEquals(3, game.getStage());
-        assertEquals(150, game.getNextStageScore());
-        assertEquals(10, game.getSpeed());
-        assertTrue(game.getMeteors().isEnabled());
-        assertEquals(6, game.getMeteors().getRemainingSeconds());
-
-        game.addPoints(100);
-        assertEquals(5, game.getStage());
-        assertEquals(11.5, game.getSpeed());
-        assertEquals(5, game.getMeteors().getRemainingSeconds());
     }
 
     @Test
-    void scoringWithinTheSameStageDoesNotRestartTheMeteorCountdown() {
-        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
-        game.addPoints(100);
-        game.getMeteors().advance(1, new Obstacle(20, 20));
-        assertEquals(5, game.getMeteors().getRemainingSeconds());
+    void eachModeCreatesItsRequiredStartingLength() {
+        Game unlimited = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+        Game classic = new Game(20, 20, true, 'N', GameMode.CLASSIC);
+        Snake fixed = unlimited.createSnake(new Obstacle(20, 20));
+        Snake growing = classic.createSnake(new Obstacle(20, 20));
 
-        game.addPoints(5);
-
-        assertEquals(3, game.getStage());
-        assertEquals(5, game.getMeteors().getRemainingSeconds());
-    }
-    @Test
-    void unlimitedCapsSpeedAndMeteorFrequencyAtHighStages() {
-        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
-
-        game.addPoints(2450);
-
-        assertEquals(50, game.getStage());
-        assertEquals(20, game.getSpeed());
-        assertEquals(2, game.getMeteors().getRemainingSeconds());
+        assertEquals(4, fixed.getBody().size() + 1);
+        assertEquals(2, growing.getBody().size() + 1);
+        assertFalse(fixed.getBody().contains(fixed.getHead()));
+        assertEquals(3, fixed.getBody().stream().distinct().count());
+        for (Point segment : fixed.getBody()) {
+            assertTrue(segment.x >= 0 && segment.x < 20);
+            assertTrue(segment.y >= 0 && segment.y < 20);
+        }
     }
 
     @Test
-    void unlimitedUsesAwardedMultiplierPointsForStageProgression() {
-        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
-        game.addPoints(45);
-        game.getPowerUps().activate(PowerUpType.SCORE_1_1);
+    void unlimitedSnakeStaysFourSegmentsWhileCollectingOrMoving() {
+        Game game = new Game(1000, 4, true, 'N', GameMode.UNLIMITED);
+        Snake snake = game.createSnake(new Obstacle(1000, 4));
 
-        game.addPoints(5);
+        for (int move = 0; move < 100; move++) {
+            snake.move('L');
+            boolean collect = move % 2 == 0;
+            assertEquals(collect, snake.ateCoin(collect ? snake.getHead() : new Point(1, 1),
+                    game.getMaxSnakeLength()));
+            assertFalse(snake.getDead());
+            assertEquals(4, snake.getBody().size() + 1);
+        }
 
-        assertEquals(50.5, game.getScorePoints());
-        assertEquals(2, game.getStage());
-        assertEquals(100, game.getNextStageScore());
+        assertEquals(new Point(400, 2), snake.getHead());
     }
 
     @Test
@@ -100,23 +126,29 @@ class GameModeTest {
         }
 
         assertFalse(game.gameWon());
-        assertEquals(40, game.getMaxSnakeLength());
+        assertEquals(4, game.getMaxSnakeLength());
     }
 
     @Test
-    void unlimitedResetRestoresStageOneAndClearsEffects() {
+    void restartingUnlimitedResetsTheWholeRunAndSpringActivation() {
         Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
         game.addPoints(150);
+        for (int coin = 0; coin < 30; coin++) {
+            game.getSpring().collectCoin();
+        }
+        game.beginNextSpring();
+        game.getSpring().collectCoin();
+        game.getSpring().advance(3, 0);
         game.getPowerUps().activate(PowerUpType.SHIELD);
         game.getPowerUps().activate(PowerUpType.WRAP);
-        game.getMeteors().advance(game.getMeteors().getRemainingSeconds(), new Obstacle(20, 20));
-        assertEquals(MeteorChallenge.Phase.WARNING, game.getMeteors().getPhase());
 
         game.resetScore();
 
         assertEquals(0, game.getScorePoints());
         assertEquals(1, game.getStage());
-        assertEquals(50, game.getNextStageScore());
+        assertEquals(0, game.getSpring().getCoins());
+        assertFalse(game.getSpring().isActive());
+        assertFalse(game.getSpring().isExpired());
         assertEquals(8.5, game.getSpeed());
         assertFalse(game.areObstaclesEnabled());
         assertFalse(game.getMeteors().isEnabled());

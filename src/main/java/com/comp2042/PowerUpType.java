@@ -1,13 +1,13 @@
 package com.comp2042;
 
 public enum PowerUpType {
-    SCORE_1_1(12, 18, 1.1),
-    WRAP(10, 15),
-    SCORE_1_5(6, 10, 1.5),
-    SLOW(5, 9),
-    SHIELD(4, 8),
-    SCORE_2(2, 5, 2.0),
-    BREAK(1, 3);
+    SCORE_1_1(24, 18, 1.1),
+    WRAP(20, 15),
+    SCORE_1_5(12, 10, 1.5),
+    SLOW(10, 9),
+    SHIELD(8, 8),
+    SCORE_2(4, 5, 2.0),
+    BREAK(0, 3);
 
     private final int spawnPercent;
     private final int classicSpawnPercent;

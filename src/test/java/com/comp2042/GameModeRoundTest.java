@@ -32,31 +32,46 @@ class GameModeRoundTest {
     }
 
     @Test
-    void unlimitedUnlocksBlocksOnceAndTabReturnsToStageOne() throws Exception {
+    void springCollectsWithoutUnlockingOldHazardsAndTabRestoresAFreshRun() throws Exception {
         onFxThread(() -> {
             Round round = round(GameMode.UNLIMITED, 'N');
             round.controller().startRound();
-            assertTrue(round.obstacles().getObstacles().isEmpty());
+            assertEquals(4, snake(round).getBody().size() + 1);
+            assertFalse(round.game().getSpring().isActive());
             round.game().addPoints(45);
-            tick(round);
-            assertEquals(2, round.game().getStage());
-            assertEquals(12, round.obstacles().getObstacles().size());
 
-            round.obstacles().reset();
-            round.game().incMaxScore(12);
-            round.game().addPoints(50);
             tick(round);
-            assertEquals(3, round.game().getStage());
-            assertTrue(round.game().getMeteors().isEnabled());
-            assertTrue(round.obstacles().getObstacles().isEmpty(),
-                    "Cleared blocks must not respawn when the stage changes");
+
+            assertEquals(50, round.game().getScorePoints());
+            assertEquals(1, round.game().getStage());
+            assertEquals(1, round.game().getSpring().getCoins());
+            assertTrue(round.game().getSpring().isActive());
+            assertEquals(4, snake(round).getBody().size() + 1);
+            assertTrue(round.obstacles().getObstacles().isEmpty());
+            assertFalse(round.game().getMeteors().isEnabled());
+
+            round.game().addPoints(2450);
+            setCoinAt(round, new Point(8, 10));
+            tick(round);
+            assertEquals(2505, round.game().getScorePoints());
+            assertEquals(2, round.game().getSpring().getCoins());
+            assertEquals(8.5, round.game().getSpeed());
+            assertTrue(round.obstacles().getObstacles().isEmpty());
+            assertFalse(round.game().getMeteors().isEnabled());
+            round.game().getPowerUps().activate(PowerUpType.WRAP);
 
             round.controller().handle(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB,
                     false, false, false, false));
+
             assertEquals(1, round.game().getStage());
             assertEquals(0, round.game().getScorePoints());
+            assertEquals(0, round.game().getSpring().getCoins());
+            assertFalse(round.game().getSpring().isActive());
+            assertFalse(round.game().getPowerUps().hasWrap());
             assertFalse(round.game().getMeteors().isEnabled());
             assertTrue(round.obstacles().getObstacles().isEmpty());
+            assertEquals(4, snake(round).getBody().size() + 1);
+            assertEquals(new Point(10, 10), snake(round).getHead());
             return null;
         });
     }
@@ -80,7 +95,7 @@ class GameModeRoundTest {
     private Round round(GameMode mode, char difficulty) {
         Game game = new Game(20, 20, true, difficulty, mode);
         Obstacle obstacles = new Obstacle(20, 20);
-        Snake snake = new Snake(20, 20, game.isNoBorder(), obstacles);
+        Snake snake = game.createSnake(obstacles);
         Coin coin = new Coin(20, 20, snake, obstacles) {
             @Override
             public Point getPos() {
@@ -92,7 +107,7 @@ class GameModeRoundTest {
         Random random = new Random() {
             @Override
             public int nextInt(int bound) {
-                return bound == 12 ? 4 : 0;
+                return 0;
             }
         };
         GameController controller = new GameController(snake, coin, game, view, obstacles, null, random);
@@ -103,5 +118,23 @@ class GameModeRoundTest {
         var tick = GameController.class.getDeclaredMethod("tick");
         tick.setAccessible(true);
         tick.invoke(round.controller());
+    }
+
+    private Snake snake(Round round) throws ReflectiveOperationException {
+        var field = GameController.class.getDeclaredField("snek");
+        field.setAccessible(true);
+        return (Snake) field.get(round.controller());
+    }
+
+    private void setCoinAt(Round round, Point position) throws ReflectiveOperationException {
+        Coin coin = new Coin(20, 20, snake(round), round.obstacles()) {
+            @Override
+            public Point getPos() {
+                return new Point(position);
+            }
+        };
+        var field = GameController.class.getDeclaredField("coin");
+        field.setAccessible(true);
+        field.set(round.controller(), coin);
     }
 }

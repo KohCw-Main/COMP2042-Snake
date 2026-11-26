@@ -26,6 +26,11 @@ public class GameView {
     private static final Image imageTurn = new Image("resources/views/res/snaketurnleft.png");
     private static final Image imageTail = new Image("resources/views/res/snaketail.png");
 
+    private static final class SpringBackground {
+        private static final Image IMAGE = new Image(
+                "resources/views/res/seasons/spring.png", 1024, 1024, true, true);
+    }
+
     public Canvas gridCanvas;
     public GraphicsContext gc;
     public Label gameOverLabel;
@@ -139,6 +144,11 @@ public class GameView {
         displayedPickup = pickup;
     }
 
+    /** Updates countdown and effect labels without redrawing the game board. */
+    public void refreshStatus() {
+        powerUpPanel.update();
+    }
+
     public void scaleToFullscreen(boolean fullScreen, Stage stage, Obstacle obstacle, Snake snek, Coin coin) {
         stage.setFullScreen(fullScreen);
     }
@@ -155,6 +165,9 @@ public class GameView {
     private void renderBoard() {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
+        if (game.getMode() == GameMode.UNLIMITED) {
+            gc.drawImage(SpringBackground.IMAGE, 0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
+        }
 
         double cellSize = game.getMultiplier() * renderScale;
         Point coinPosition = displayedCoin.getPos();
@@ -304,10 +317,13 @@ public class GameView {
     }
 
     public void gameOver(Snake snek) {
-        if (snek.getDead() && !gameOverVis) {
+        boolean timedOut = game.getMode() == GameMode.UNLIMITED && game.getSpring().isExpired();
+        gameOverLabel.setText(timedOut ? "TIME UP" : "GAME OVER");
+        boolean ended = snek.getDead() || timedOut;
+        if (ended && !gameOverVis) {
             gameOverVis = true;
             gameOverLabel.setVisible(true);
-        } else if (!snek.getDead() && gameOverVis) {
+        } else if (!ended && gameOverVis) {
             gameOverLabel.setVisible(false);
             gameOverVis = false;
         }

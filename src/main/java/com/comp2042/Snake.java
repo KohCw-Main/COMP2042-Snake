@@ -17,10 +17,20 @@ public class Snake {
     private int snakeDir = 270;
 
     public Snake(int x, int y, boolean noBorder, Obstacle obstacle) {
+        this(x, y, noBorder, obstacle, 2);
+    }
+
+    public Snake(int x, int y, boolean noBorder, Obstacle obstacle, int initialLength) {
+        if (initialLength < 2 || initialLength > x) {
+            throw new IllegalArgumentException("Initial snake length must fit across the board");
+        }
         this.obstacle = obstacle;
         this.noBorder = noBorder;
-        this.head.setLocation(x / 2, y / 2);
-        this.body.add(new Point(x / 2 + 1, y / 2));
+        int headX = Math.min(x / 2, x - initialLength);
+        this.head.setLocation(headX, y / 2);
+        for (int offset = initialLength - 1; offset >= 1; offset--) {
+            this.body.add(new Point(headX + offset, y / 2));
+        }
         this.gx = x;
         this.gy = y;
     }
@@ -83,6 +93,11 @@ public class Snake {
 
     public void takeHit(PowerUpState effects) {
         dead = effects == null || !effects.consumeShield();
+    }
+
+    /** Ends the run for a failed objective; a shield cannot prevent a timeout. */
+    public void die() {
+        dead = true;
     }
 
     public boolean ateCoin(Point coinPosition) {
