@@ -31,6 +31,11 @@ public class GameView {
                 "resources/views/res/seasons/spring.png", 1024, 1024, true, true);
     }
 
+    private static final class SummerBackground {
+        private static final Image IMAGE = new Image(
+                "resources/views/res/seasons/summer.png", 1024, 1024, true, true);
+    }
+
     public Canvas gridCanvas;
     public GraphicsContext gc;
     public Label gameOverLabel;
@@ -166,10 +171,13 @@ public class GameView {
         gc.setFill(game.getColor());
         gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
         if (game.getMode() == GameMode.UNLIMITED) {
-            gc.drawImage(SpringBackground.IMAGE, 0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
+            Image background = game.getSeason() == Season.SUMMER
+                    ? SummerBackground.IMAGE : SpringBackground.IMAGE;
+            gc.drawImage(background, 0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
         }
 
         double cellSize = game.getMultiplier() * renderScale;
+        drawSummerPreview(cellSize);
         Point coinPosition = displayedCoin.getPos();
         gc.drawImage(displayedCoin.getImage(), coinPosition.x * cellSize, coinPosition.y * cellSize,
                 cellSize - 3 * renderScale, cellSize - 3 * renderScale);
@@ -209,6 +217,26 @@ public class GameView {
             }
         }
         drawMeteor();
+    }
+
+    /** Marks future walls below sprites; pending cells remain marked until safe to place. */
+    private void drawSummerPreview(double cellSize) {
+        if (game.getMode() != GameMode.UNLIMITED || game.getSeason() != Season.SUMMER) {
+            return;
+        }
+        gc.save();
+        gc.setFill(Color.color(0.72, 0.74, 0.76, 0.35));
+        gc.setStroke(Color.web("#a5a9ad"));
+        gc.setLineWidth(Math.max(1, renderScale));
+        gc.setLineDashes(3 * renderScale, 2 * renderScale);
+        for (Point cell : game.getSummer().getPendingCells()) {
+            double x = cell.x * cellSize;
+            double y = cell.y * cellSize;
+            gc.fillRect(x, y, cellSize, cellSize);
+            gc.strokeRect(x + renderScale, y + renderScale,
+                    cellSize - 2 * renderScale, cellSize - 2 * renderScale);
+        }
+        gc.restore();
     }
     private void drawMeteor() {
         MeteorChallenge meteors = game.getMeteors();
@@ -317,7 +345,8 @@ public class GameView {
     }
 
     public void gameOver(Snake snek) {
-        boolean timedOut = game.getMode() == GameMode.UNLIMITED && game.getSpring().isExpired();
+        boolean timedOut = game.getMode() == GameMode.UNLIMITED
+                && game.getSeason() == Season.SPRING && game.getSpring().isExpired();
         gameOverLabel.setText(timedOut ? "TIME UP" : "GAME OVER");
         boolean ended = snek.getDead() || timedOut;
         if (ended && !gameOverVis) {

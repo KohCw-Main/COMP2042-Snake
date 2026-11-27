@@ -1,6 +1,8 @@
 package com.comp2042;
 
 import java.math.BigDecimal;
+import java.awt.Point;
+import java.util.List;
 import java.util.Random;
 import javafx.scene.paint.Color;
 
@@ -10,6 +12,7 @@ public class Game {
     public static final int CLASSIC_HARD_OBSTACLES = 14;
     public static final double CLASSIC_SPEED_FACTOR = 0.8;
     public static final int UNLIMITED_SNAKE_LENGTH = 4;
+    public static final double SUMMER_SPEED_FACTOR = 0.8;
     private final Color color = Color.web("feffe4");
     private final int width;
     private final int height;
@@ -23,6 +26,8 @@ public class Game {
     private final PowerUpState powerUps = new PowerUpState();
     private final MeteorChallenge meteors;
     private final SpringChallenge spring = new SpringChallenge();
+    private final SummerChallenge summer = new SummerChallenge();
+    private Season season = Season.SPRING;
     private boolean classicHazardsStarted;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
@@ -71,6 +76,8 @@ public class Game {
         score = 0;
         scoreTenths = 0;
         spring.reset();
+        summer.reset();
+        season = Season.SPRING;
         maxScore = width * height - 2;
         updateMeteorRules();
         meteors.reset();
@@ -133,9 +140,42 @@ public class Game {
         return spring;
     }
 
+    public SummerChallenge getSummer() {
+        return summer;
+    }
+
+    public Season getSeason() {
+        return season;
+    }
+
+    public boolean isPhaseActive() {
+        return season == Season.SPRING ? spring.isActive() : summer.isActive();
+    }
+
+    /** Keeps planned obstacle cells free while their warning is visible. */
+    public List<Point> getReservedCells() {
+        return mode == GameMode.UNLIMITED && season == Season.SUMMER
+                ? summer.getPendingCells() : List.of();
+    }
+
+    /** Advances the two-season loop, keeping the snake and total score. */
+    public void beginNextPhase() {
+        if (season == Season.SUMMER) {
+            beginNextSpring();
+            return;
+        }
+        season = Season.SUMMER;
+        summer.reset();
+        powerUps.reset();
+        updateMeteorRules();
+        meteors.reset();
+    }
+
     /** Starts the next Spring phase without clearing the run's total score. */
     public void beginNextSpring() {
+        season = Season.SPRING;
         spring.nextRound();
+        summer.reset();
         powerUps.reset();
         updateMeteorRules();
         meteors.reset();
@@ -174,7 +214,8 @@ public class Game {
 
     public double getSpeed() {
         if (mode == GameMode.UNLIMITED) {
-            return 8.5;
+            double factor = season == Season.SUMMER ? SUMMER_SPEED_FACTOR : 1;
+            return Math.round(8.5 * factor * 10) / 10.0;
         }
         return Math.round((difficulty == 'H' ? 13 : 8.5) * CLASSIC_SPEED_FACTOR * 10) / 10.0;
     }

@@ -9,6 +9,8 @@ import javafx.scene.layout.StackPane;
 import org.junit.jupiter.api.Test;
 
 import static com.comp2042.FxTestSupport.onFxThread;
+import static com.comp2042.SpringChallenge.COIN_GOAL;
+import static com.comp2042.SpringChallenge.COIN_SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpringViewTest {
@@ -37,23 +39,24 @@ class SpringViewTest {
             Round round = round(GameMode.UNLIMITED);
             Label progress = (Label) round.scene().getRoot().lookup("#phaseProgress");
             Label timer = (Label) round.scene().getRoot().lookup("#phaseTimer");
-            assertEquals("Unlimited / Spring\nRound 1\nCoins: 0 / 30", progress.getText());
+            assertTrue(progress.getText().contains("Unlimited / Spring"));
+            assertTrue(progress.getText().contains("Coins: 0 / " + COIN_GOAL));
             assertEquals("Collect a coin\nto begin", timer.getText());
             assertFalse(allText(round.scene().getRoot()).contains("Stage 3"));
 
             round.game().getSpring().collectCoin();
             round.view().refreshStatus();
-            assertTrue(progress.getText().contains("Coins: 1 / 30"));
-            assertEquals("Next coin: 10.0 s", timer.getText());
+            assertTrue(progress.getText().contains("Coins: 1 / " + COIN_GOAL));
+            assertEquals(deadlineText(COIN_SECONDS), timer.getText());
 
-            round.game().getSpring().advance(7.5, 0);
+            round.game().getSpring().advance(COIN_SECONDS - 2.5, 0);
             round.view().refreshStatus();
             assertEquals("Next coin: 2.5 s", timer.getText());
             assertTrue(timer.getStyle().contains("#ff9477"));
 
             round.game().getSpring().collectCoin();
             round.view().refreshStatus();
-            assertEquals("Next coin: 10.0 s", timer.getText());
+            assertEquals(deadlineText(COIN_SECONDS), timer.getText());
             assertFalse(timer.getStyle().contains("#ff9477"));
             return null;
         });
@@ -64,20 +67,21 @@ class SpringViewTest {
         onFxThread(() -> {
             Round round = round(GameMode.UNLIMITED);
             round.game().getSpring().collectCoin();
-            round.game().getSpring().advance(10, 0);
+            round.game().getSpring().advance(COIN_SECONDS, 0);
             round.view().refreshStatus();
             round.view().gameOver(round.snake());
             assertEquals("TIME UP", round.view().gameOverLabel.getText());
             assertTrue(round.view().gameOverLabel.isVisible());
             assertEquals("TIME UP", ((Label) round.scene().getRoot().lookup("#phaseTimer")).getText());
 
-            round.game().getSpring().nextRound();
+            round.game().beginNextSpring();
             round.view().refreshStatus();
             round.view().gameOver(round.snake());
             assertFalse(round.view().gameOverLabel.isVisible());
             assertEquals("GAME OVER", round.view().gameOverLabel.getText());
-            assertTrue(((Label) round.scene().getRoot().lookup("#phaseProgress"))
-                    .getText().contains("Round 2\nCoins: 0 / 30"));
+            String progress = ((Label) round.scene().getRoot().lookup("#phaseProgress")).getText();
+            assertTrue(progress.contains("Coins: 0 / " + COIN_GOAL));
+            assertEquals(2, round.game().getSpring().getRoundNumber());
             assertEquals("Collect a coin\nto begin",
                     ((Label) round.scene().getRoot().lookup("#phaseTimer")).getText());
             return null;
@@ -109,7 +113,7 @@ class SpringViewTest {
     private Round round(GameMode mode) {
         Game game = new Game(20, 20, true, 'N', mode);
         Obstacle obstacles = new Obstacle(20, 20);
-        Snake snake = new Snake(20, 20, false, obstacles);
+        Snake snake = game.createSnake(obstacles);
         Coin coin = new Coin(20, 20, snake, obstacles) {
             @Override public Point getPos() { return new Point(2, 2); }
         };
@@ -127,5 +131,9 @@ class SpringViewTest {
                     .reduce("", (left, right) -> left + " " + right);
         }
         return "";
+    }
+
+    private String deadlineText(double seconds) {
+        return String.format(java.util.Locale.ROOT, "Next coin: %.1f s", seconds);
     }
 }

@@ -1,6 +1,11 @@
 package com.comp2042;
 
 import java.util.Random;
+import java.util.HashSet;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Set;
+import java.awt.Point;
 import java.util.function.DoubleConsumer;
 import java.util.function.LongSupplier;
 
@@ -27,9 +32,9 @@ public class GameController {
     private final Random random;
     private final DoubleConsumer scoreRecorder;
     private final LongSupplier nanoTime;
-    private boolean springClockRunning;
-    private boolean updatingSpringClock;
-    private long lastSpringNanos;
+    private boolean phaseClockRunning;
+    private boolean updatingPhaseClock;
+    private long lastPhaseNanos;
     private boolean roundStarted;
     private boolean scoreRecorded;
     private PowerUpPickup pickup;
@@ -76,17 +81,17 @@ public class GameController {
         }
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
-        springClock.setCycleCount(Animation.INDEFINITE);
+        phaseClock.setCycleCount(Animation.INDEFINITE);
         if (game.getMode() == GameMode.UNLIMITED) {
             animation.statusProperty().addListener((property, previous, status) -> {
                 if (status == Animation.Status.RUNNING) {
-                    lastSpringNanos = nanoTime.getAsLong();
-                    springClockRunning = true;
-                    springClock.playFromStart();
+                    lastPhaseNanos = nanoTime.getAsLong();
+                    phaseClockRunning = true;
+                    phaseClock.playFromStart();
                 } else {
-                    updateSpringClock();
-                    springClockRunning = false;
-                    springClock.stop();
+                    updatePhaseClock();
+                    phaseClockRunning = false;
+                    phaseClock.stop();
                 }
             });
         }
@@ -96,33 +101,133 @@ public class GameController {
     private final Timeline animation = new Timeline(
             new KeyFrame(Duration.seconds(1), event -> tick()));
 
-    private final Timeline springClock = new Timeline(
-            new KeyFrame(Duration.millis(50), event -> updateSpringClock()));
+    private final Timeline phaseClock = new Timeline(
+            new KeyFrame(Duration.millis(50), event -> updatePhaseClock()));
 
-    /** Advances Spring from elapsed real gameplay time, independently of movement ticks. */
-    private void updateSpringClock() {
-        if (!springClockRunning || updatingSpringClock) {
-            return;
+    /** Advances phase timers from real gameplay time, independently of movement ticks. */
+    private boolean updatePhaseClock() {
+        if (!phaseClockRunning || updatingPhaseClock) {
+            return false;
         }
-        updatingSpringClock = true;
+        updatingPhaseClock = true;
         try {
             long now = nanoTime.getAsLong();
-            double seconds = Math.max(0, (now - lastSpringNanos) / 1_000_000_000.0);
-            lastSpringNanos = now;
+            double seconds = Math.max(0, (now - lastPhaseNanos) / 1_000_000_000.0);
+            lastPhaseNanos = now;
             PowerUpState effects = game.getPowerUps();
-            game.getSpring().advance(seconds, effects.getSlowSeconds());
+            if (game.getSeason() == Season.SPRING) {
+                game.getSpring().advance(seconds, effects.getSlowSeconds());
+            } else {
+                game.getSummer().advance(seconds);
+            }
             effects.advance(seconds);
             animation.setRate(game.getSpeed() * effects.getSpeedFactor());
-            if (game.getSpring().isExpired()) {
+            if (game.getSeason() == Season.SPRING && game.getSpring().isExpired()) {
                 snek.die();
                 animation.stop();
                 gameView.gameOver(snek);
                 finishRound();
             }
+            boolean hit = placeSummerWalls();
             gameView.refreshStatus();
+            return hit;
         } finally {
-            updatingSpringClock = false;
+            updatingPhaseClock = false;
         }
+    }
+
+    /** Materializes the complete, announced formation once its three-second warning ends. */
+    private boolean placeSummerWalls() {
+        if (game.getMode() != GameMode.UNLIMITED || game.getSeason() != Season.SUMMER
+                || !game.getSummer().isActive() || game.getSummer().isPreviewing()
+                || snek.getDead()) {
+            return false;
+        }
+        var walls = game.getSummer().getPendingCells();
+        if (walls.isEmpty()) {
+            return false;
+        }
+        for (Point wall : walls) {
+            if (!obstacle.getObstacles().contains(wall)) {
+                obstacle.getObstacles().add(new Point(wall));
+            }
+        }
+        // Retire the whole plan before applying protection, so destroyed walls stay gone.
+        game.getSummer().markPlaced(walls);
+        var occupied = new HashSet<>(snek.getBody());
+        occupied.add(snek.getHead());
+        boolean overlapping = walls.stream().anyMatch(occupied::contains);
+        boolean hit = overlapping && !game.getPowerUps().hasBreak();
+        if (hit) {
+            snek.takeHit(game.getPowerUps());
+            if (snek.getDead()) {
+                animation.stop();
+                finishRound();
+            } else {
+                pauseAfterShieldHit();
+            }
+        }
+        if (overlapping && !snek.getDead()) {
+            var originalWalls = new HashSet<>(obstacle.getObstacles());
+            obstacle.getObstacles().removeIf(occupied::contains);
+            if (hit) {
+                clearShieldEscapeRoute(originalWalls);
+            }
+        }
+        gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
+        gameView.gameOver(snek);
+        return hit;
+    }
+
+    /** A shield must leave a way out if the snake was inside a thick maze wall. */
+    private void clearShieldEscapeRoute(Set<Point> originalWalls) {
+        if (SummerLayouts.isConnected(game.getWidth(), game.getHeight(), obstacle.getObstacles())) {
+            return;
+        }
+        var queue = new ArrayDeque<Point>();
+        var previous = new HashMap<Point, Point>();
+        Point head = snek.getHead();
+        queue.add(head);
+        previous.put(head, null);
+        int[][] directions = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!queue.isEmpty()) {
+            Point cell = queue.removeFirst();
+            if (!originalWalls.contains(cell)) {
+                for (Point path = cell; path != null; path = previous.get(path)) {
+                    obstacle.getObstacles().remove(path);
+                }
+                return;
+            }
+            for (int[] direction : directions) {
+                Point next = new Point(cell.x + direction[0], cell.y + direction[1]);
+                if (next.x >= 0 && next.x < game.getWidth() && next.y >= 0
+                        && next.y < game.getHeight() && !previous.containsKey(next)) {
+                    previous.put(next, cell);
+                    queue.addLast(next);
+                }
+            }
+        }
+    }
+
+    private void startSummer() {
+        if (game.getSeason() == Season.SUMMER && !game.getSummer().isActive()) {
+            SummerLayouts.Layout layout = SummerLayouts.choose(game.getWidth(), game.getHeight(), random);
+            game.getSummer().activate(layout.name(), layout.cells());
+            lastPhaseNanos = nanoTime.getAsLong();
+        }
+    }
+
+    private void pauseAfterShieldHit() {
+        animation.stop();
+        key = switch (snek.getSnakeDir()) {
+            case 0 -> KeyCode.UP;
+            case 90 -> KeyCode.RIGHT;
+            case 180 -> KeyCode.DOWN;
+            default -> KeyCode.LEFT;
+        };
+        keyPressed = false;
+        gameView.clearTurnAt(snek.getHead());
+        gameView.showShieldBlocked(true);
     }
 
     private void tick() {
@@ -135,8 +240,7 @@ public class GameController {
         PowerUpState effects = game.getPowerUps();
         double elapsed = 1.0 / animation.getRate();
         if (game.getMode() == GameMode.UNLIMITED) {
-            updateSpringClock();
-            if (snek.getDead()) {
+            if (updatePhaseClock() || snek.getDead()) {
                 return;
             }
         } else {
@@ -154,6 +258,8 @@ public class GameController {
             default -> 'L';
         };
         boolean shieldReady = effects.hasShield();
+        boolean summerMove = game.getMode() == GameMode.UNLIMITED
+                && game.getSeason() == Season.SUMMER && game.getSummer().isActive();
         int obstaclesBeforeMove = obstacle.getObstacles().size();
         boolean moved;
         boolean impactStarted = previousMeteorPhase == MeteorChallenge.Phase.WARNING
@@ -166,30 +272,30 @@ public class GameController {
         }
         game.incMaxScore(obstaclesBeforeMove - obstacle.getObstacles().size());
         if (!moved && !snek.getDead() && shieldReady) {
-            animation.stop();
-            key = switch (snek.getSnakeDir()) {
-                case 0 -> KeyCode.UP;
-                case 90 -> KeyCode.RIGHT;
-                case 180 -> KeyCode.DOWN;
-                default -> KeyCode.LEFT;
-            };
-            gameView.clearTurnAt(snek.getHead());
-            gameView.showShieldBlocked(true);
+            pauseAfterShieldHit();
         }
         if (moved) {
-            if (snek.ateCoin(coin.getPos(), game.getMaxSnakeLength())) {
+            boolean collected = snek.ateCoin(coin.getPos(), game.getMaxSnakeLength());
+            if (collected) {
                 collectCoin();
                 game.incScore();
-                boolean nextSpring = game.getMode() == GameMode.UNLIMITED && game.getSpring().isComplete();
-                if (nextSpring) {
-                    obstacle.reset();
-                    pickup = null;
-                    game.beginNextSpring();
-                    snek.ignoreBorders(false);
-                    gameView.showShieldBlocked(false);
-                } else {
-                    introduceObstacles();
-                }
+            }
+            if (summerMove) {
+                game.getSummer().recordMove();
+            }
+            boolean phaseComplete = game.getMode() == GameMode.UNLIMITED
+                    && (game.getSeason() == Season.SPRING
+                    ? game.getSpring().isComplete() : game.getSummer().isComplete());
+            if (phaseComplete) {
+                obstacle.reset();
+                pickup = null;
+                game.beginNextPhase();
+                startSummer();
+                snek.ignoreBorders(false);
+                gameView.showShieldBlocked(false);
+                newCoin();
+            } else if (collected) {
+                introduceObstacles();
                 if (!game.gameWon()) {
                     newCoin();
                     spawnPowerUp();
@@ -203,6 +309,7 @@ public class GameController {
 
         animation.setRate(game.getSpeed() * effects.getSpeedFactor());
         keyPressed = false;
+        placeSummerWalls();
         gameView.setPowerUpPickup(pickup);
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
         gameView.gameWon();
@@ -289,10 +396,10 @@ public class GameController {
         snek = game.createSnake(obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
 
-        animation.setRate(game.getSpeed());
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
+        animation.setRate(game.getSpeed());
         roundStarted = false;
         scoreRecorded = false;
         pickup = null;
@@ -311,6 +418,10 @@ public class GameController {
     }
 
     public void startRound() {
+        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.SUMMER) {
+            startSummer();
+            newCoin();
+        }
         introduceObstacles();
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
@@ -336,8 +447,10 @@ public class GameController {
         }
         game.addPoints(coin.getPoints());
         if (game.getMode() == GameMode.UNLIMITED) {
-            game.getSpring().collectCoin();
-            lastSpringNanos = nanoTime.getAsLong();
+            if (game.getSeason() == Season.SPRING) {
+                game.getSpring().collectCoin();
+                lastPhaseNanos = nanoTime.getAsLong();
+            }
         }
     }
 
@@ -356,7 +469,7 @@ public class GameController {
                 coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
             }
         } else {
-            coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved);
+            coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle, reserved, game.getReservedCells());
         }
     }
 
