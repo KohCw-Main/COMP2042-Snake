@@ -16,6 +16,8 @@ import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 
 import static com.comp2042.FxTestSupport.onFxThread;
+import static com.comp2042.SpringChallenge.COIN_GOAL;
+import static com.comp2042.SpringChallenge.COIN_SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
 class SpringControllerTest {
@@ -34,7 +36,7 @@ class SpringControllerTest {
                 invoke(round, "spawnPowerUp");
 
                 assertFalse(round.game().getSpring().isActive());
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
                 assertEquals(0, round.game().getSpring().getCoins());
                 assertNull(read(round, "pickup"));
                 assertEquals(4, snake(round).getBody().size() + 1);
@@ -44,7 +46,7 @@ class SpringControllerTest {
 
                 assertTrue(round.game().getSpring().isActive());
                 assertEquals(1, round.game().getSpring().getCoins());
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
                 assertEquals(5, round.game().getScorePoints());
                 assertEquals(4, snake(round).getBody().size() + 1);
                 assertTrue(round.obstacles().getObstacles().isEmpty());
@@ -65,13 +67,13 @@ class SpringControllerTest {
                 Point head = snake(round).getHead();
                 round.game().getPowerUps().activate(PowerUpType.SHIELD);
 
-                advance(round, 4.25);
+                advance(round, COIN_SECONDS * 0.4);
 
-                assertEquals(5.75, round.game().getSpring().getRemainingSeconds(), 1e-9);
+                assertEquals(COIN_SECONDS * 0.6, round.game().getSpring().getRemainingSeconds(), 1e-9);
                 assertEquals(head, snake(round).getHead(), "Clock frames must not move the snake");
                 assertFalse(snake(round).getDead());
 
-                advance(round, 5.75);
+                advance(round, COIN_SECONDS * 0.6);
 
                 assertTrue(snake(round).getDead());
                 assertTrue(round.game().getSpring().isExpired());
@@ -80,7 +82,7 @@ class SpringControllerTest {
                 assertStopped(round);
                 assertEquals(List.of(5.0), round.scores());
                 invoke(round, "tick");
-                invoke(round, "updateSpringClock");
+                invoke(round, "updatePhaseClock");
                 press(round, KeyCode.UP);
                 round.stage().close();
                 assertStopped(round);
@@ -99,18 +101,18 @@ class SpringControllerTest {
             try {
                 collectFirstCoin(round);
                 advance(round, 2);
-                assertEquals(8, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS - 2, round.game().getSpring().getRemainingSeconds());
                 press(round, KeyCode.P);
                 assertStopped(round);
 
                 advance(round, 100);
 
-                assertEquals(8, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS - 2, round.game().getSpring().getRemainingSeconds());
                 assertFalse(snake(round).getDead());
                 press(round, KeyCode.UP);
                 advance(round, 1);
-                assertEquals(7, round.game().getSpring().getRemainingSeconds());
-                assertEquals(Animation.Status.RUNNING, timer(round, "springClock").getStatus());
+                assertEquals(COIN_SECONDS - 3, round.game().getSpring().getRemainingSeconds());
+                assertEquals(Animation.Status.RUNNING, timer(round, "phaseClock").getStatus());
             } finally {
                 close(round);
             }
@@ -125,20 +127,21 @@ class SpringControllerTest {
             try {
                 collectFirstCoin(round);
                 round.game().getPowerUps().activate(PowerUpType.SLOW);
+                round.game().getPowerUps().advance(PowerUpState.SLOW_SECONDS - 1);
 
-                advance(round, 14);
+                advance(round, 0.5);
 
-                assertEquals(3, round.game().getSpring().getRemainingSeconds());
-                assertEquals(1, round.game().getPowerUps().getSlowSeconds());
+                assertEquals(COIN_SECONDS - 0.25, round.game().getSpring().getRemainingSeconds());
+                assertEquals(0.5, round.game().getPowerUps().getSlowSeconds());
                 assertEquals(4.25, timer(round, "animation").getRate());
 
-                advance(round, 2);
+                advance(round, 1.5);
 
-                assertEquals(1.5, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS - 1.5, round.game().getSpring().getRemainingSeconds());
                 assertEquals(0, round.game().getPowerUps().getSlowSeconds());
                 assertEquals(8.5, timer(round, "animation").getRate());
                 assertFalse(snake(round).getDead());
-                advance(round, 1.5);
+                advance(round, COIN_SECONDS - 1.5);
                 assertTrue(snake(round).getDead());
                 assertStopped(round);
             } finally {
@@ -149,14 +152,14 @@ class SpringControllerTest {
     }
 
     @Test
-    void thirtiethCoinStartsAnotherSpringWithoutPausingOrReplacingTheSnake() throws Exception {
+    void finalSpringCoinStartsSummerWithoutPausingOrReplacingTheSnake() throws Exception {
         onFxThread(() -> {
             Round round = round(false);
             try {
-                for (int coin = 0; coin < 29; coin++) {
+                for (int coin = 0; coin < COIN_GOAL - 1; coin++) {
                     round.game().getSpring().collectCoin();
                 }
-                round.game().addPoints(145);
+                round.game().addPoints((COIN_GOAL - 1) * 5);
                 for (PowerUpType effect : new PowerUpType[]{PowerUpType.SHIELD, PowerUpType.WRAP,
                         PowerUpType.SLOW, PowerUpType.BREAK, PowerUpType.SCORE_2}) {
                     round.game().getPowerUps().activate(effect);
@@ -180,11 +183,19 @@ class SpringControllerTest {
                 assertEquals(0, original.getSnakeDir());
                 assertEquals(KeyCode.UP, read(round, "key"));
                 assertEquals(4, original.getBody().size() + 1);
-                assertEquals(155, round.game().getScorePoints(), "The last coin retains its active 2x score");
-                assertEquals(2, round.game().getSpring().getRoundNumber());
-                assertEquals(0, round.game().getSpring().getCoins());
+                assertEquals(COIN_GOAL * 5 + 5, round.game().getScorePoints(),
+                        "The last coin retains its active 2x score");
+                assertEquals(Season.SUMMER, round.game().getSeason());
+                assertEquals(1, round.game().getSpring().getRoundNumber());
+                assertEquals(COIN_GOAL, round.game().getSpring().getCoins());
+                assertTrue(round.game().getSpring().isComplete());
                 assertFalse(round.game().getSpring().isActive());
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
+                assertEquals(0, round.game().getSummer().getMoves());
+                assertTrue(round.game().getSummer().isActive());
+                assertTrue(round.game().getSummer().isPreviewing());
+                assertEquals(SummerChallenge.PREVIEW_SECONDS, round.game().getSummer().getPreviewSeconds());
+                assertFalse(round.game().getSummer().getPendingCells().isEmpty());
                 assertTrue(round.obstacles().getObstacles().isEmpty());
                 assertNull(read(round, "pickup"));
                 assertFalse(round.game().getPowerUps().hasShield());
@@ -192,9 +203,9 @@ class SpringControllerTest {
                 assertFalse(round.game().getPowerUps().hasBreak());
                 assertEquals(0, round.game().getPowerUps().getSlowSeconds());
                 assertEquals(1, round.game().getPowerUps().getScoreMultiplier());
-                assertEquals(8.5, timer(round, "animation").getRate());
+                assertEquals(6.8, timer(round, "animation").getRate(), 1e-9);
                 assertEquals(Animation.Status.RUNNING, timer(round, "animation").getStatus());
-                assertEquals(Animation.Status.RUNNING, timer(round, "springClock").getStatus());
+                assertEquals(Animation.Status.RUNNING, timer(round, "phaseClock").getStatus());
                 Coin activationCoin = (Coin) read(round, "coin");
                 assertEquals(Coin.class, activationCoin.getClass());
                 assertNotEquals(original.getHead(), activationCoin.getPos());
@@ -203,10 +214,13 @@ class SpringControllerTest {
                 coinAhead(round);
                 invoke(round, "tick");
 
-                assertEquals(1, round.game().getSpring().getCoins());
-                assertTrue(round.game().getSpring().isActive());
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
-                assertEquals(160, round.game().getScorePoints());
+                assertEquals(Season.SUMMER, round.game().getSeason());
+                assertEquals(COIN_GOAL, round.game().getSpring().getCoins());
+                assertFalse(round.game().getSpring().isActive());
+                assertTrue(round.game().getSummer().isActive());
+                assertEquals(1, round.game().getSummer().getMoves(),
+                        "Summer starts at the phase transition, so its first move counts");
+                assertEquals(COIN_GOAL * 5 + 10, round.game().getScorePoints());
             } finally {
                 close(round);
             }
@@ -230,7 +244,7 @@ class SpringControllerTest {
                 assertEquals(0, round.game().getScorePoints());
                 assertEquals(1, round.game().getSpring().getRoundNumber());
                 assertEquals(0, round.game().getSpring().getCoins());
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
                 assertFalse(round.game().getSpring().isActive());
                 assertFalse(round.game().getSpring().isExpired());
                 assertFalse(round.game().getPowerUps().hasWrap());
@@ -239,7 +253,7 @@ class SpringControllerTest {
                 assertEquals(new Point(10, 10), snake(round).getHead());
                 assertNull(read(round, "pickup"));
                 advance(round, 100);
-                assertEquals(10, round.game().getSpring().getRemainingSeconds());
+                assertEquals(COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
                 assertFalse(snake(round).getDead());
             } finally {
                 close(round);
@@ -269,13 +283,13 @@ class SpringControllerTest {
             Round closing = round(true);
             try {
                 collectFirstCoin(closing);
-                assertEquals(Animation.Status.RUNNING, timer(closing, "springClock").getStatus());
+                assertEquals(Animation.Status.RUNNING, timer(closing, "phaseClock").getStatus());
                 closing.stage().close();
                 assertStopped(closing);
                 assertEquals(List.of(5.0), closing.scores());
                 closing.stage().show();
                 closing.stage().close();
-                invoke(closing, "updateSpringClock");
+                invoke(closing, "updatePhaseClock");
                 assertEquals(List.of(5.0), closing.scores());
             } finally {
                 close(closing);
@@ -348,7 +362,7 @@ class SpringControllerTest {
 
     private static void advance(Round round, double seconds) throws Exception {
         round.clock().addAndGet(Math.round(seconds * 1_000_000_000));
-        invoke(round, "updateSpringClock");
+        invoke(round, "updatePhaseClock");
     }
 
     private static void press(Round round, KeyCode key) {
@@ -365,7 +379,7 @@ class SpringControllerTest {
 
     private static void assertStopped(Round round) throws Exception {
         assertEquals(Animation.Status.STOPPED, timer(round, "animation").getStatus());
-        assertEquals(Animation.Status.STOPPED, timer(round, "springClock").getStatus());
+        assertEquals(Animation.Status.STOPPED, timer(round, "phaseClock").getStatus());
     }
 
     private static Snake snake(Round round) throws Exception {

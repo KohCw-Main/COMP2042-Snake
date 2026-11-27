@@ -25,6 +25,7 @@ public class PowerUpPickup {
         occupied.add(snake.getHead());
         occupied.add(coin.getPos());
         occupied.addAll(obstacles.getObstacles());
+        occupied.addAll(game.getReservedCells());
         var available = new ArrayList<Point>();
         for (int x = 0; x < game.getWidth(); x++) {
             for (int y = 0; y < game.getHeight(); y++) {
@@ -41,12 +42,12 @@ public class PowerUpPickup {
     }
 
     static PowerUpType rollType(Game game, Obstacle obstacles, Random random) {
-        if (!game.isPowerUp() || (game.getMode() == GameMode.UNLIMITED && !game.getSpring().isActive())) {
+        if (!game.isPowerUp() || (game.getMode() == GameMode.UNLIMITED && !game.isPhaseActive())) {
             return null;
         }
         int roll = random.nextInt(100);
         for (PowerUpType type : PowerUpType.values()) {
-            roll -= type.getSpawnPercent(game.getMode());
+            roll -= type.getSpawnPercent(game);
             if (roll < 0) {
                 if ((type == PowerUpType.WRAP && game.isNoBorder())
                         || (type == PowerUpType.BREAK && obstacles.getObstacles().isEmpty())) {

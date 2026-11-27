@@ -15,10 +15,16 @@ public class Coin {
     }
 
     public Coin(int x, int y, Snake snek, Obstacle obstacle, Point reservedPosition) {
+        this(x, y, snek, obstacle, reservedPosition, java.util.List.of());
+    }
+
+    public Coin(int x, int y, Snake snek, Obstacle obstacle, Point reservedPosition,
+                java.util.Collection<Point> reservedCells) {
         var occupied = new java.util.HashSet<>(snek.getBody());
         occupied.add(snek.getHead());
         occupied.addAll(obstacle.getObstacles());
         occupied.add(reservedPosition);
+        occupied.addAll(reservedCells);
         var available = new ArrayList<Point>();
         for (int column = 0; column < x; column++) {
             for (int row = 0; row < y; row++) {

@@ -3,7 +3,7 @@ package com.comp2042;
 /** Coin progress and the refreshable deadline for one Unlimited Spring phase. */
 public final class SpringChallenge {
     public static final int COIN_GOAL = 20;
-    public static final double COIN_SECONDS = 10;
+    public static final double COIN_SECONDS = 7;
 
     private int coins;
     private double remainingSeconds = COIN_SECONDS;
@@ -42,7 +42,7 @@ public final class SpringChallenge {
         return coins > 0 && !isComplete() && !isExpired();
     }
 
-    /** True after the thirtieth collected coin; score multipliers do not affect this goal. */
+    /** True after reaching the coin goal; score multipliers do not affect this goal. */
     public boolean isComplete() {
         return coins >= COIN_GOAL;
     }
@@ -56,7 +56,7 @@ public final class SpringChallenge {
         return coins;
     }
 
-    /** Returns the deadline available for the next coin, initially the full ten seconds. */
+    /** Returns the deadline available for the next coin. */
     public double getRemainingSeconds() {
         return remainingSeconds;
     }
