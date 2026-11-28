@@ -43,7 +43,7 @@ public enum PowerUpType {
         }
         return switch (game.getSeason()) {
             case SUMMER -> summerSpawnPercent;
-            case AUTUMN -> this == SHIELD ? 24 : spawnPercent;
+            case AUTUMN -> this == SLOW ? spawnPercent : 0;
             default -> spawnPercent;
         };
     }

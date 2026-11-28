@@ -53,13 +53,13 @@ class AutumnChallengeTest {
     }
 
     @Test
-    void meteorsLandInFiveWavesWithTwoImpactsInTheMiddleWave() {
-        assertBarrageSchedule(autumn.getMeteors(), 2.2, 0.79, 1.2);
+    void meteorsLandInSevenWavesWithTwoImpactsInTheMiddleWave() {
+        assertBarrageSchedule(autumn.getMeteors(), 2.2, 3.95 / 7, 1.2);
     }
 
     @Test
-    void leavesLandInFiveWavesWithTwoImpactsInTheMiddleWave() {
-        assertBarrageSchedule(autumn.getLeaves(), 2.8, 0.65, 1);
+    void leavesLandInSevenWavesWithTwoImpactsInTheMiddleWave() {
+        assertBarrageSchedule(autumn.getLeaves(), 2.8, 3.25 / 7, 1);
     }
 
     @Test
@@ -102,11 +102,11 @@ class AutumnChallengeTest {
     private void assertBarrageSchedule(List<MeteorChallenge> group, double firstImpact,
                                       double spacing, double warningSeconds) {
         autumn.activate();
-        assertEquals(6, group.size());
+        assertEquals(8, group.size());
         autumn.advance(firstImpact, obstacles, null);
 
         // The final entry checks that the first wave repeats at the original cycle time.
-        for (int impacts : new int[]{1, 1, 2, 1, 1, 1}) {
+        for (int impacts : new int[]{1, 1, 1, 2, 1, 1, 1, 1}) {
             var newlyHit = group.stream()
                     .filter(barrage -> barrage.getPhase() == MeteorChallenge.Phase.IMPACT)
                     .filter(barrage -> barrage.getRemainingSeconds() >= MeteorChallenge.IMPACT_SECONDS - TOLERANCE)
