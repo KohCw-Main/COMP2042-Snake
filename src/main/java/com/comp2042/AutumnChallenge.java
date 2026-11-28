@@ -1,9 +1,12 @@
 package com.comp2042;
 
 import java.awt.Point;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 
-/** Two staggered barrages and the survival countdown for one Unlimited Autumn phase. */
+/** Staggered meteor and leaf barrages and the survival countdown for Unlimited Autumn. */
 public final class AutumnChallenge {
     public static final double SURVIVAL_SECONDS = 30;
 
@@ -11,31 +14,54 @@ public final class AutumnChallenge {
     private static final double LEAF_WAIT_SECONDS = 1.5;
     private static final double METEOR_WARNING_SECONDS = 1.2;
     private static final double LEAF_WARNING_SECONDS = 1;
+    private static final int SPAWN_SLOTS = 5;
+    private static final int PAIRED_SLOT = 2;
     private static final double FIRST_METEOR_SECONDS = 1;
     private static final double FIRST_LEAF_SECONDS = 1.8;
 
-    private final MeteorChallenge meteors;
-    private final MeteorChallenge leaves;
+    private final List<MeteorChallenge> meteors;
+    private final List<MeteorChallenge> leaves;
+    private final List<MeteorChallenge> barrages;
     private boolean started;
     private double remainingSeconds = SURVIVAL_SECONDS;
 
     public AutumnChallenge(int width, int height, Random random) {
-        meteors = new MeteorChallenge(width, height, false, METEOR_WAIT_SECONDS,
-                METEOR_WARNING_SECONDS, random);
-        leaves = new MeteorChallenge(width, height, false, LEAF_WAIT_SECONDS,
+        meteors = createBarrages(width, height, METEOR_WAIT_SECONDS, METEOR_WARNING_SECONDS, random);
+        leaves = createBarrages(width, height, LEAF_WAIT_SECONDS,
                 LEAF_WARNING_SECONDS, random);
+        var allBarrages = new ArrayList<>(meteors);
+        allBarrages.addAll(leaves);
+        barrages = List.copyOf(allBarrages);
     }
 
-    /** Starts the survival clock and both warning schedules. */
+    private static List<MeteorChallenge> createBarrages(int width, int height, double waitSeconds,
+                                                        double warningSeconds, Random random) {
+        var group = new ArrayList<MeteorChallenge>(SPAWN_SLOTS + 1);
+        for (int index = 0; index <= SPAWN_SLOTS; index++) {
+            group.add(new MeteorChallenge(width, height, false, waitSeconds, warningSeconds, random));
+        }
+        return List.copyOf(group);
+    }
+
+    /** Starts five staggered waves of each hazard, with an extra target in the middle wave. */
     public void activate() {
         if (started) {
             return;
         }
-        meteors.configure(true, METEOR_WAIT_SECONDS);
-        meteors.reset(FIRST_METEOR_SECONDS);
-        leaves.configure(true, LEAF_WAIT_SECONDS);
-        leaves.reset(FIRST_LEAF_SECONDS);
+        startBarrages(meteors, METEOR_WAIT_SECONDS, FIRST_METEOR_SECONDS);
+        startBarrages(leaves, LEAF_WAIT_SECONDS, FIRST_LEAF_SECONDS);
         started = true;
+    }
+
+    private static void startBarrages(List<MeteorChallenge> group, double waitSeconds, double firstDelay) {
+        double spacing = (waitSeconds + group.getFirst().getWarningSeconds()
+                + MeteorChallenge.IMPACT_SECONDS) / SPAWN_SLOTS;
+        for (int index = 0; index < group.size(); index++) {
+            int slot = index > PAIRED_SLOT ? index - 1 : index;
+            MeteorChallenge barrage = group.get(index);
+            barrage.configure(true, waitSeconds);
+            barrage.reset(firstDelay + slot * spacing);
+        }
     }
 
     /** Advances running gameplay and stops at the first impact that hits the head. */
@@ -46,15 +72,31 @@ public final class AutumnChallenge {
         double elapsed = Math.min(seconds, remainingSeconds);
         while (elapsed > 0 && isActive()) {
             // Process one transition time at a time so warnings can reserve different cells.
-            double step = Math.min(elapsed, Math.min(meteors.getRemainingSeconds(), leaves.getRemainingSeconds()));
-            boolean meteorHit = meteors.advance(step, obstacles, leaves.getTarget(), playerHead);
-            boolean leafHit = leaves.advance(step, obstacles, meteors.getTarget(), playerHead);
+            double step = elapsed;
+            var reservedTargets = new HashSet<Point>();
+            for (MeteorChallenge barrage : barrages) {
+                step = Math.min(step, barrage.getRemainingSeconds());
+                Point target = barrage.getTarget();
+                if (target != null) {
+                    reservedTargets.add(target);
+                }
+            }
+            boolean hit = false;
+            for (MeteorChallenge barrage : barrages) {
+                Point previousTarget = barrage.getTarget();
+                hit |= barrage.advance(step, obstacles, reservedTargets, playerHead);
+                reservedTargets.remove(previousTarget);
+                Point target = barrage.getTarget();
+                if (target != null) {
+                    reservedTargets.add(target);
+                }
+            }
             elapsed -= step;
             remainingSeconds = Math.max(0, remainingSeconds - step);
             if (remainingSeconds <= 1e-9) {
                 remainingSeconds = 0;
             }
-            if (meteorHit || leafHit) {
+            if (hit) {
                 return true;
             }
         }
@@ -62,7 +104,7 @@ public final class AutumnChallenge {
     }
 
     public boolean isDangerous(Point position) {
-        return isActive() && (meteors.isDangerous(position) || leaves.isDangerous(position));
+        return isActive() && barrages.stream().anyMatch(barrage -> barrage.isDangerous(position));
     }
 
     public boolean isActive() {
@@ -77,19 +119,23 @@ public final class AutumnChallenge {
         return remainingSeconds;
     }
 
-    public MeteorChallenge getMeteors() {
+    public List<MeteorChallenge> getMeteors() {
         return meteors;
     }
 
-    public MeteorChallenge getLeaves() {
+    public List<MeteorChallenge> getLeaves() {
         return leaves;
     }
 
-    /** Clears both schedules and prepares a fresh Autumn phase. */
+    /** Clears the schedules and prepares a fresh Autumn phase. */
     public void reset() {
         started = false;
         remainingSeconds = SURVIVAL_SECONDS;
-        meteors.configure(false, METEOR_WAIT_SECONDS);
-        leaves.configure(false, LEAF_WAIT_SECONDS);
+        for (MeteorChallenge meteor : meteors) {
+            meteor.configure(false, METEOR_WAIT_SECONDS);
+        }
+        for (MeteorChallenge leaf : leaves) {
+            leaf.configure(false, LEAF_WAIT_SECONDS);
+        }
     }
 }

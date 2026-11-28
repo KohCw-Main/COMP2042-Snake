@@ -200,8 +200,6 @@ public class GameView {
         displayedCoin = coin;
         displayedSnake = snek;
         displayedObstacle = obstacle;
-        Point tail = snek.getBody().get(0);
-        turnArray[tail.x][tail.y] = 0;
         renderBoard();
     }
 
@@ -232,8 +230,12 @@ public class GameView {
             }
         }
         if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.AUTUMN) {
-            drawBarrage(game.getAutumn().getMeteors(), false);
-            drawBarrage(game.getAutumn().getLeaves(), true);
+            for (MeteorChallenge meteor : game.getAutumn().getMeteors()) {
+                drawBarrage(meteor, false);
+            }
+            for (MeteorChallenge leaf : game.getAutumn().getLeaves()) {
+                drawBarrage(leaf, true);
+            }
         } else {
             drawBarrage(game.getMeteors(), false);
         }

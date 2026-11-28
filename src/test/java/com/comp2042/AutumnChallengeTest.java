@@ -1,6 +1,8 @@
 package com.comp2042;
 
 import java.awt.Point;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.Test;
 
@@ -17,34 +19,47 @@ class AutumnChallengeTest {
     });
 
     @Test
-    void startsTwoStaggeredWarningsAndAvoidsSharedTargetsAndWalls() {
+    void overlappingWarningsAvoidSharedTargetsAndWalls() {
         obstacles.getObstacles().add(new Point(0, 0));
         autumn.activate();
-        MeteorChallenge meteors = autumn.getMeteors();
-        MeteorChallenge leaves = autumn.getLeaves();
+        MeteorChallenge firstMeteor = autumn.getMeteors().getFirst();
+        MeteorChallenge secondMeteor = autumn.getMeteors().get(1);
+        MeteorChallenge leaves = autumn.getLeaves().getFirst();
 
         autumn.advance(1, obstacles, null);
-        assertEquals(MeteorChallenge.Phase.WARNING, meteors.getPhase());
-        assertEquals(1.2, meteors.getRemainingSeconds(), TOLERANCE);
+        assertEquals(MeteorChallenge.Phase.WARNING, firstMeteor.getPhase());
+        assertEquals(1.2, firstMeteor.getRemainingSeconds(), TOLERANCE);
+        assertEquals(MeteorChallenge.Phase.WAITING, secondMeteor.getPhase());
         assertEquals(MeteorChallenge.Phase.WAITING, leaves.getPhase());
-        assertEquals(new Point(0, 1), meteors.getTarget());
+        assertEquals(new Point(0, 1), firstMeteor.getTarget());
 
         autumn.advance(0.8, obstacles, null);
         assertEquals(MeteorChallenge.Phase.WARNING, leaves.getPhase());
         assertEquals(1, leaves.getRemainingSeconds(), TOLERANCE);
-        assertEquals(new Point(0, 2), leaves.getTarget());
-        assertFalse(autumn.isDangerous(meteors.getTarget()));
+        assertEquals(new Point(0, 2), secondMeteor.getTarget());
+        assertEquals(new Point(0, 3), leaves.getTarget());
+        assertFalse(autumn.isDangerous(firstMeteor.getTarget()));
         assertFalse(autumn.isDangerous(leaves.getTarget()));
 
         autumn.advance(1, obstacles, null);
-        assertTrue(autumn.isDangerous(meteors.getTarget()));
+        assertTrue(autumn.isDangerous(firstMeteor.getTarget()));
         assertTrue(autumn.isDangerous(leaves.getTarget()));
         assertFalse(autumn.isDangerous(new Point(0, 0)));
 
         autumn.advance(0.15, obstacles, null);
-        assertEquals(MeteorChallenge.Phase.WAITING, meteors.getPhase());
-        assertEquals(2, meteors.getRemainingSeconds(), TOLERANCE);
+        assertEquals(MeteorChallenge.Phase.WAITING, firstMeteor.getPhase());
+        assertEquals(2, firstMeteor.getRemainingSeconds(), TOLERANCE);
         assertEquals(MeteorChallenge.Phase.IMPACT, leaves.getPhase());
+    }
+
+    @Test
+    void meteorsLandInFiveWavesWithTwoImpactsInTheMiddleWave() {
+        assertBarrageSchedule(autumn.getMeteors(), 2.2, 0.79, 1.2);
+    }
+
+    @Test
+    void leavesLandInFiveWavesWithTwoImpactsInTheMiddleWave() {
+        assertBarrageSchedule(autumn.getLeaves(), 2.8, 0.65, 1);
     }
 
     @Test
@@ -60,7 +75,7 @@ class AutumnChallengeTest {
     }
 
     @Test
-    void completesAfterThirtyRunningSecondsAndResetsBothBarrages() {
+    void completesAfterThirtyRunningSecondsAndResetsEveryBarrage() {
         assertFalse(autumn.advance(100, obstacles, null));
         assertFalse(autumn.isActive());
         assertEquals(30, autumn.getRemainingSeconds(), TOLERANCE);
@@ -75,10 +90,35 @@ class AutumnChallengeTest {
 
         autumn.reset();
         assertFalse(autumn.isComplete());
-        assertFalse(autumn.getMeteors().isEnabled());
-        assertFalse(autumn.getLeaves().isEnabled());
-        assertNull(autumn.getMeteors().getTarget());
-        assertNull(autumn.getLeaves().getTarget());
+        for (List<MeteorChallenge> group : List.of(autumn.getMeteors(), autumn.getLeaves())) {
+            for (MeteorChallenge barrage : group) {
+                assertFalse(barrage.isEnabled());
+                assertNull(barrage.getTarget());
+            }
+        }
         assertEquals(30, autumn.getRemainingSeconds(), TOLERANCE);
+    }
+
+    private void assertBarrageSchedule(List<MeteorChallenge> group, double firstImpact,
+                                      double spacing, double warningSeconds) {
+        autumn.activate();
+        assertEquals(6, group.size());
+        autumn.advance(firstImpact, obstacles, null);
+
+        // The final entry checks that the first wave repeats at the original cycle time.
+        for (int impacts : new int[]{1, 1, 2, 1, 1, 1}) {
+            var newlyHit = group.stream()
+                    .filter(barrage -> barrage.getPhase() == MeteorChallenge.Phase.IMPACT)
+                    .filter(barrage -> barrage.getRemainingSeconds() >= MeteorChallenge.IMPACT_SECONDS - TOLERANCE)
+                    .toList();
+            assertEquals(impacts, newlyHit.size());
+            var targets = new HashSet<Point>();
+            for (MeteorChallenge barrage : newlyHit) {
+                assertEquals(warningSeconds, barrage.getWarningSeconds(), TOLERANCE);
+                assertTrue(autumn.isDangerous(barrage.getTarget()));
+                assertTrue(targets.add(barrage.getTarget()), "Paired targets must be distinct");
+            }
+            autumn.advance(spacing, obstacles, null);
+        }
     }
 }

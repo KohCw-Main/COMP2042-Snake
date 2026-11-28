@@ -9,6 +9,7 @@ public class Snake {
     private boolean dead = false;
     private final Point head = new Point();
     private final ArrayList<Point> body = new ArrayList<>();
+    private Point vacatedTail;
     private final int gx;
     private final int gy;
     private boolean ignoreBorders = false;
@@ -107,9 +108,20 @@ public class Snake {
     public boolean ateCoin(Point coinPosition, int maxLength) {
         boolean collected = head.equals(coinPosition);
         if (!collected || body.size() + 1 > maxLength) {
-            body.remove(0);
+            vacatedTail = body.removeFirst();
         }
         return collected;
+    }
+
+    /** Adjusts by one segment at an Unlimited phase boundary, retaining the snake's path. */
+    void adjustPhaseLength(int length) {
+        if (body.size() + 1 > length) {
+            vacatedTail = body.removeFirst();
+        } else if (body.size() + 1 < length && vacatedTail != null && !vacatedTail.equals(head)
+                && !body.contains(vacatedTail) && !obstacle.getObstacles().contains(vacatedTail)) {
+            body.addFirst(vacatedTail);
+            vacatedTail = null;
+        }
     }
 
     private boolean borderControl() {

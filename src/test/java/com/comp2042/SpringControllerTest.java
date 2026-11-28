@@ -203,7 +203,7 @@ class SpringControllerTest {
                 assertFalse(round.game().getPowerUps().hasBreak());
                 assertEquals(0, round.game().getPowerUps().getSlowSeconds());
                 assertEquals(1, round.game().getPowerUps().getScoreMultiplier());
-                assertEquals(8.5, timer(round, "animation").getRate(), 1e-9);
+                assertEquals(6.5, timer(round, "animation").getRate(), 1e-9);
                 assertEquals(Animation.Status.RUNNING, timer(round, "animation").getStatus());
                 assertEquals(Animation.Status.RUNNING, timer(round, "phaseClock").getStatus());
                 Coin activationCoin = (Coin) read(round, "coin");

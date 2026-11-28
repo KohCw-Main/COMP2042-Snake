@@ -299,12 +299,10 @@ class SummerControllerTest {
                 assertEquals(Season.AUTUMN, round.game().getSeason());
                 assertSame(original, snake(round));
                 assertEquals(new Point(oldHead.x - 1, oldHead.y), original.getHead());
-                List<Point> expectedBody = new ArrayList<>(oldBody.subList(1, oldBody.size()));
-                expectedBody.add(oldHead);
-                assertEquals(expectedBody, original.getBody());
+                assertEquals(List.of(oldBody.getLast(), oldHead), original.getBody());
                 assertEquals(270, original.getSnakeDir());
                 assertEquals(KeyCode.LEFT, read(round, "key"));
-                assertEquals(4, original.getBody().size() + 1);
+                assertEquals(3, original.getBody().size() + 1);
                 assertEquals(40, round.game().getScorePoints());
                 assertEquals(1, round.game().getStage());
                 assertTrue(round.game().getAutumn().isActive());
@@ -344,12 +342,12 @@ class SummerControllerTest {
                 assertEquals(0, round.game().getSummer().getPreviewSeconds());
                 assertEquals(PowerUpState.SLOW_SECONDS - SummerChallenge.PREVIEW_SECONDS,
                         round.game().getPowerUps().getSlowSeconds());
-                assertEquals(4.25, timer(round, "animation").getRate(), 1e-9);
+                assertEquals(3.25, timer(round, "animation").getRate(), 1e-9);
                 advance(round, 100);
                 assertFalse(snake(round).getDead());
                 assertTrue(round.game().getSummer().isActive());
                 assertEquals(SpringChallenge.COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
-                assertEquals(8.5, timer(round, "animation").getRate(), 1e-9);
+                assertEquals(6.5, timer(round, "animation").getRate(), 1e-9);
 
                 press(round, KeyCode.TAB);
 
@@ -369,7 +367,7 @@ class SummerControllerTest {
     }
 
     @Test
-    void summerPowerupsUseNormalRatesAndAllSpawnsAvoidGhostWallCells() throws Exception {
+    void summerSpawnsOnlyShieldAndBreakAndReservesFormationCells() throws Exception {
         onFxThread(() -> {
             Round round = round(false);
             try {
@@ -388,13 +386,24 @@ class SummerControllerTest {
                     PowerUpPickup spawned = PowerUpPickup.spawn(round.game(), snake(round), coin,
                             round.obstacles(), new FixedRoll(0));
                     assertNotNull(spawned);
+                    assertEquals(PowerUpType.SHIELD, spawned.getType());
                     assertFalse(planned.contains(spawned.getPos()));
                     assertNotEquals(coin.getPos(), spawned.getPos());
                     assertFalse(snake(round).getBody().contains(spawned.getPos()));
                     assertNotEquals(snake(round).getHead(), spawned.getPos());
                 }
-                assertNull(PowerUpPickup.rollType(round.game(), round.obstacles(), new FixedRoll(39)));
-                round.obstacles().getObstacles().add(new Point(19, 19));
+                assertNull(PowerUpPickup.rollType(round.game(), round.obstacles(), new FixedRoll(4)),
+                        "Break requires solid walls");
+                press(round, KeyCode.LEFT);
+                advance(round, SummerChallenge.PREVIEW_SECONDS);
+                assertEquals(planned, round.obstacles().getObstacles());
+                Coin coin = (Coin) read(round, "coin");
+                PowerUpPickup breakPickup = PowerUpPickup.spawn(round.game(), snake(round), coin,
+                        round.obstacles(), new FixedRoll(4));
+                assertNotNull(breakPickup);
+                assertEquals(PowerUpType.BREAK, breakPickup.getType());
+                assertFalse(planned.contains(breakPickup.getPos()));
+                assertNotEquals(coin.getPos(), breakPickup.getPos());
                 EnumMap<PowerUpType, Integer> counts = new EnumMap<>(PowerUpType.class);
                 int misses = 0;
                 for (int roll = 0; roll < 100; roll++) {
@@ -402,13 +411,16 @@ class SummerControllerTest {
                     if (type == null) misses++;
                     else counts.merge(type, 1, Integer::sum);
                 }
-                int[] expected = {12, 10, 6, 5, 4, 2, 1};
-                for (int i = 0; i < PowerUpType.values().length; i++) {
-                    PowerUpType type = PowerUpType.values()[i];
-                    assertEquals(expected[i], counts.getOrDefault(type, 0).intValue(), type.name());
-                    assertEquals(expected[i], type.getSpawnPercent(round.game()), type.name());
+                for (PowerUpType type : PowerUpType.values()) {
+                    int expected = switch (type) {
+                        case SHIELD -> 4;
+                        case BREAK -> 1;
+                        default -> 0;
+                    };
+                    assertEquals(expected, counts.getOrDefault(type, 0).intValue(), type.name());
+                    assertEquals(expected, type.getSpawnPercent(round.game()), type.name());
                 }
-                assertEquals(60, misses);
+                assertEquals(95, misses);
             } finally {
                 close(round);
             }

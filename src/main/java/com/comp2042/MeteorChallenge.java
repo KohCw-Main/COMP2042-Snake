@@ -4,6 +4,7 @@ import java.awt.Point;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Random;
+import java.util.Set;
 
 /** Warning and impact timing for a falling hazard, measured in gameplay seconds. */
 public final class MeteorChallenge {
@@ -44,11 +45,11 @@ public final class MeteorChallenge {
     }
 
     public void advance(double seconds, Obstacle obstacles) {
-        advance(seconds, obstacles, null, null);
+        advance(seconds, obstacles, Set.of(), null);
     }
 
     /** Reports whether a new impact struck the head during this call. */
-    boolean advance(double seconds, Obstacle obstacles, Point reservedTarget, Point playerHead) {
+    boolean advance(double seconds, Obstacle obstacles, Set<Point> reservedTargets, Point playerHead) {
         if (!Double.isFinite(seconds) || seconds < 0) {
             throw new IllegalArgumentException("Elapsed time must be finite and nonnegative");
         }
@@ -65,7 +66,7 @@ public final class MeteorChallenge {
             elapsed = Math.max(0, elapsed - remaining);
             switch (phase) {
                 case WAITING -> {
-                    target = selectTarget(obstacles, reservedTarget);
+                    target = selectTarget(obstacles, reservedTargets);
                     if (target == null) {
                         remaining = interval;
                     } else {
@@ -84,9 +85,9 @@ public final class MeteorChallenge {
         return hit;
     }
 
-    private Point selectTarget(Obstacle obstacles, Point reservedTarget) {
+    private Point selectTarget(Obstacle obstacles, Set<Point> reservedTargets) {
         var blocked = new HashSet<>(obstacles.getObstacles());
-        blocked.add(reservedTarget);
+        blocked.addAll(reservedTargets);
         var candidates = new ArrayList<Point>();
         for (int x = 0; x < width; x++) {
             for (int y = 0; y < height; y++) {

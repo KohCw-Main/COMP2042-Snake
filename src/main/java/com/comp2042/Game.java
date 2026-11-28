@@ -247,12 +247,15 @@ public class Game {
     }
 
     public int getMaxSnakeLength() {
-        return mode == GameMode.UNLIMITED ? UNLIMITED_SNAKE_LENGTH : Integer.MAX_VALUE;
+        if (mode == GameMode.CLASSIC) {
+            return Integer.MAX_VALUE;
+        }
+        return season == Season.AUTUMN ? UNLIMITED_SNAKE_LENGTH - 1 : UNLIMITED_SNAKE_LENGTH;
     }
 
     public double getSpeed() {
         if (mode == GameMode.UNLIMITED) {
-            return 8.5;
+            return season == Season.SUMMER ? 6.5 : 8.5;
         }
         return Math.round((difficulty == 'H' ? 13 : 8.5) * CLASSIC_SPEED_FACTOR * 10) / 10.0;
     }
