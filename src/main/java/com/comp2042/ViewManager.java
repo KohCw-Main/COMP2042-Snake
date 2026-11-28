@@ -5,11 +5,13 @@ import javafx.scene.Scene;
 import javafx.scene.image.Image;
 import javafx.scene.input.KeyCombination;
 import javafx.stage.Stage;
+import javafx.stage.WindowEvent;
 
 
 
 public class ViewManager {
 
+    private final BackgroundMusic music = new BackgroundMusic();
     private Stage primaryStage = new Stage();
 
     private Stage gameStage;
@@ -17,9 +19,11 @@ public class ViewManager {
     private Image snakeLogo = new Image("resources/views/res/SnakeLogoWhite.png");
 
     public ViewManager() {
+        primaryStage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> music.playMenu());
     }
 
     public void initalizeMainMenu() {
+        music.playMenu();
         Scene mainScene = new Scene(new MainMenuController().createMenu());
 
         // Enables edge dragging, full screen and resizeable features.
@@ -49,5 +53,15 @@ public class ViewManager {
 
     public Stage getGameStage() {
         return gameStage;
+    }
+
+    void playGameMusic(Stage stage, GameMode mode, Season season) {
+        if (stage == gameStage && stage.isShowing() && !primaryStage.isShowing()) {
+            music.playGame(mode, season);
+        }
+    }
+
+    void stopMusic() {
+        music.close();
     }
 }

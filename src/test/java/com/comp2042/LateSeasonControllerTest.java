@@ -43,6 +43,7 @@ class LateSeasonControllerTest {
 
                 WinterChallenge winter = round.game.getWinter();
                 assertEquals(Season.WINTER, round.game.getSeason());
+                assertEquals(List.of(Season.WINTER), round.seasonChanges);
                 assertEquals(autumnHead, round.snake.getHead());
                 assertEquals(List.of(lastTail, autumnBody.get(0), autumnBody.get(1)), round.snake.getBody());
                 assertTrue(winter.isActive());
@@ -154,6 +155,7 @@ class LateSeasonControllerTest {
                 round.invoke("tick");
 
                 assertEquals(Season.SPRING, round.game.getSeason());
+                assertEquals(List.of(Season.SPRING), round.seasonChanges);
                 assertEquals(2, round.game.getStage());
                 assertEquals(0, round.game.getSpring().getCoins());
                 assertEquals(45, round.game.getScorePoints());
@@ -169,6 +171,19 @@ class LateSeasonControllerTest {
         });
     }
 
+    @Test
+    void resettingAnUnlimitedRunNotifiesTheReturnToSpring() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.SUMMER);
+
+            round.press(KeyCode.TAB);
+
+            assertEquals(Season.SPRING, round.game.getSeason());
+            assertEquals(List.of(Season.SPRING), round.seasonChanges);
+            return null;
+        });
+    }
+
     private static final class Round {
         final Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
         final Obstacle obstacles = new Obstacle(20, 20);
@@ -176,6 +191,7 @@ class LateSeasonControllerTest {
         final GameController controller;
         final AtomicLong clock = new AtomicLong();
         final List<Double> scores = new ArrayList<>();
+        final List<Season> seasonChanges = new ArrayList<>();
 
         Round(Season season) {
             while (game.getSeason() != season) {
@@ -185,7 +201,7 @@ class LateSeasonControllerTest {
             GameView view = new GameView(game);
             view.makeScene(new Scene(new StackPane(), 596, 440), snake, coin);
             controller = new GameController(snake, coin, game, view, obstacles, null,
-                    new Random(1), scores::add, clock::get);
+                    new Random(1), scores::add, clock::get, seasonChanges::add);
             controller.startRound();
         }
 
