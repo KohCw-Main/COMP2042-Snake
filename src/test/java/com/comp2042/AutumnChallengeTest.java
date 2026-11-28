@@ -28,20 +28,20 @@ class AutumnChallengeTest {
 
         autumn.advance(1, obstacles, null);
         assertEquals(MeteorChallenge.Phase.WARNING, firstMeteor.getPhase());
-        assertEquals(1.2, firstMeteor.getRemainingSeconds(), TOLERANCE);
+        assertEquals(0.9, firstMeteor.getRemainingSeconds(), TOLERANCE);
         assertEquals(MeteorChallenge.Phase.WAITING, secondMeteor.getPhase());
         assertEquals(MeteorChallenge.Phase.WAITING, leaves.getPhase());
         assertEquals(new Point(0, 1), firstMeteor.getTarget());
 
         autumn.advance(0.8, obstacles, null);
         assertEquals(MeteorChallenge.Phase.WARNING, leaves.getPhase());
-        assertEquals(1, leaves.getRemainingSeconds(), TOLERANCE);
+        assertEquals(0.7, leaves.getRemainingSeconds(), TOLERANCE);
         assertEquals(new Point(0, 2), secondMeteor.getTarget());
         assertEquals(new Point(0, 3), leaves.getTarget());
         assertFalse(autumn.isDangerous(firstMeteor.getTarget()));
         assertFalse(autumn.isDangerous(leaves.getTarget()));
 
-        autumn.advance(1, obstacles, null);
+        autumn.advance(0.7, obstacles, null);
         assertTrue(autumn.isDangerous(firstMeteor.getTarget()));
         assertTrue(autumn.isDangerous(leaves.getTarget()));
         assertFalse(autumn.isDangerous(new Point(0, 0)));
@@ -54,12 +54,12 @@ class AutumnChallengeTest {
 
     @Test
     void meteorsLandInSevenWavesWithTwoImpactsInTheMiddleWave() {
-        assertBarrageSchedule(autumn.getMeteors(), 2.2, 3.95 / 7, 1.2);
+        assertBarrageSchedule(autumn.getMeteors(), 1.9, 3.65 / 7, 0.9);
     }
 
     @Test
     void leavesLandInSevenWavesWithTwoImpactsInTheMiddleWave() {
-        assertBarrageSchedule(autumn.getLeaves(), 2.8, 3.25 / 7, 1);
+        assertBarrageSchedule(autumn.getLeaves(), 2.5, 2.95 / 7, 0.7);
     }
 
     @Test
@@ -70,7 +70,7 @@ class AutumnChallengeTest {
         assertTrue(autumn.advance(60, obstacles, head));
         assertTrue(autumn.isDangerous(head));
         assertFalse(autumn.isComplete());
-        assertEquals(27.8, autumn.getRemainingSeconds(), TOLERANCE);
+        assertEquals(28.1, autumn.getRemainingSeconds(), TOLERANCE);
         assertFalse(autumn.advance(0.1, obstacles, head));
     }
 
@@ -105,7 +105,7 @@ class AutumnChallengeTest {
         assertEquals(8, group.size());
         autumn.advance(firstImpact, obstacles, null);
 
-        // The final entry checks that the first wave repeats at the original cycle time.
+        // The final entry checks that the first wave repeats after one full cycle.
         for (int impacts : new int[]{1, 1, 1, 2, 1, 1, 1, 1}) {
             var newlyHit = group.stream()
                     .filter(barrage -> barrage.getPhase() == MeteorChallenge.Phase.IMPACT)

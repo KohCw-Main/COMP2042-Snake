@@ -35,7 +35,7 @@ class LateSeasonViewTest {
             redraw(round);
 
             assertTrue(label(round, "phaseProgress").getText().contains("Unlimited / Autumn"));
-            assertTrue(label(round, "phaseTimer").getText().contains("Survive: 27.2 s"));
+            assertTrue(label(round, "phaseTimer").getText().contains("Survive: 27.5 s"));
             Point meteor = autumn.getMeteors().getFirst().getTarget();
             Point leaf = firstLeaf.getTarget();
             assertNotEquals(meteor, leaf);

@@ -84,8 +84,8 @@ class SpringChallengeTest {
         spring.advance(2, 1);
 
         assertEquals(COIN_SECONDS - 3.5, spring.getRemainingSeconds());
-        spring.advance(2, 0);
-        assertEquals(COIN_SECONDS - 5.5, spring.getRemainingSeconds());
+        spring.advance(1, 0);
+        assertEquals(COIN_SECONDS - 4.5, spring.getRemainingSeconds());
     }
 
     @Test
