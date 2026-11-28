@@ -326,8 +326,10 @@ public class GameView {
                 gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
                 gc.fillText("!", x + cell / 2, y + cell * 0.8);
             }
-            if (barrage.getRemainingSeconds() <= 0.8) {
-                double fallProgress = 1 - barrage.getRemainingSeconds() / 0.8;
+            // Leave time for the marker before the projectile appears, even with shorter warnings.
+            double fallSeconds = Math.min(0.8, barrage.getWarningSeconds() * 0.8);
+            if (barrage.getRemainingSeconds() <= fallSeconds) {
+                double fallProgress = 1 - barrage.getRemainingSeconds() / fallSeconds;
                 double fallY = y + cell / 2 - (1 - fallProgress) * cell * 4;
                 if (leaf) {
                     drawLeaf(x + cell / 2, fallY, cell * 0.74, 115 + 130 * fallProgress,

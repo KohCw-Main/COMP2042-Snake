@@ -12,8 +12,8 @@ public final class AutumnChallenge {
 
     private static final double METEOR_WAIT_SECONDS = 2;
     private static final double LEAF_WAIT_SECONDS = 1.5;
-    private static final double METEOR_WARNING_SECONDS = 1.2;
-    private static final double LEAF_WARNING_SECONDS = 1;
+    private static final double METEOR_WARNING_SECONDS = 0.9;
+    private static final double LEAF_WARNING_SECONDS = 0.7;
     private static final int SPAWN_SLOTS = 7;
     private static final int PAIRED_SLOT = SPAWN_SLOTS / 2;
     private static final double FIRST_METEOR_SECONDS = 1;
