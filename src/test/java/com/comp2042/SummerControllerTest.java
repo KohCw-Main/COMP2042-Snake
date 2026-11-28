@@ -344,12 +344,12 @@ class SummerControllerTest {
                 assertEquals(0, round.game().getSummer().getPreviewSeconds());
                 assertEquals(PowerUpState.SLOW_SECONDS - SummerChallenge.PREVIEW_SECONDS,
                         round.game().getPowerUps().getSlowSeconds());
-                assertEquals(3.4, timer(round, "animation").getRate(), 1e-9);
+                assertEquals(4.25, timer(round, "animation").getRate(), 1e-9);
                 advance(round, 100);
                 assertFalse(snake(round).getDead());
                 assertTrue(round.game().getSummer().isActive());
                 assertEquals(SpringChallenge.COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
-                assertEquals(6.8, timer(round, "animation").getRate(), 1e-9);
+                assertEquals(8.5, timer(round, "animation").getRate(), 1e-9);
 
                 press(round, KeyCode.TAB);
 

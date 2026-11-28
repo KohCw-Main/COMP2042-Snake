@@ -36,9 +36,9 @@ class SummerViewTest {
             assertTrue(label(round, "phaseProgress").getText().contains("Moves: 0 / 200"));
             assertEquals("Obstacles in\n3.0 s", label(round, "phaseTimer").getText());
             assertFalse(allText(round.scene().getRoot()).contains("Collect a coin"));
-            assertTrue(allText(round.scene().getRoot()).contains("Summer bonus:\nSlower movement"));
+            assertTrue(allText(round.scene().getRoot()).contains("Break clears blocks\non contact"));
             assertFalse(allText(round.scene().getRoot()).contains("Spring bonus"));
-            assertEquals(6.8, round.game().getSpeed());
+            assertEquals(8.5, round.game().getSpeed());
             return null;
         });
     }
