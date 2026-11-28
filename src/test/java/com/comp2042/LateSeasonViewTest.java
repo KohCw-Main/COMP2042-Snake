@@ -1,6 +1,7 @@
 package com.comp2042;
 
 import java.awt.Point;
+import java.util.List;
 
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
@@ -19,19 +20,40 @@ class LateSeasonViewTest {
             round.game().beginNextPhase();
             round.game().beginNextPhase();
             AutumnChallenge autumn = round.game().getAutumn();
-            double leafImpactTime = autumn.getLeaves().getRemainingSeconds()
-                    + autumn.getLeaves().getWarningSeconds();
-            autumn.advance(leafImpactTime, round.obstacles(), null);
+            redraw(round);
+            var before = round.view().gridCanvas.snapshot(null, null).getPixelReader();
+            MeteorChallenge firstLeaf = autumn.getLeaves().getFirst();
+            double leafImpactTime = firstLeaf.getRemainingSeconds() + firstLeaf.getWarningSeconds();
+            // Keep targets on one row so falling sprites cannot cover another target's test pixel.
+            Obstacle targetExclusions = new Obstacle(20, 20);
+            for (int x = 0; x < 20; x++) {
+                for (int y = 1; y < 20; y++) {
+                    targetExclusions.getObstacles().add(new Point(x, y));
+                }
+            }
+            autumn.advance(leafImpactTime, targetExclusions, null);
             redraw(round);
 
             assertTrue(label(round, "phaseProgress").getText().contains("Unlimited / Autumn"));
             assertTrue(label(round, "phaseTimer").getText().contains("Survive: 27.2 s"));
-            Point meteor = autumn.getMeteors().getTarget();
-            Point leaf = autumn.getLeaves().getTarget();
+            Point meteor = autumn.getMeteors().getFirst().getTarget();
+            Point leaf = firstLeaf.getTarget();
             assertNotEquals(meteor, leaf);
             var pixels = round.view().gridCanvas.snapshot(null, null).getPixelReader();
             assertEquals(Color.web("#f26124"), pixels.getColor(meteor.x * 20 + 3, meteor.y * 20 + 3));
             assertEquals(Color.web("#9a3152"), pixels.getColor(leaf.x * 20 + 3, leaf.y * 20 + 3));
+            for (var group : List.of(autumn.getMeteors(), autumn.getLeaves())) {
+                var warnings = group.stream()
+                        .filter(barrage -> barrage.getPhase() == MeteorChallenge.Phase.WARNING)
+                        .map(MeteorChallenge::getTarget)
+                        .toList();
+                assertFalse(warnings.isEmpty());
+                for (Point warning : warnings) {
+                    int x = warning.x * 20 + 3;
+                    int y = warning.y * 20 + 3;
+                    assertNotEquals(before.getColor(x, y), pixels.getColor(x, y));
+                }
+            }
             return null;
         });
     }

@@ -10,7 +10,7 @@ import java.util.Set;
 public final class WinterChallenge {
     public static final int WINNING_LEAD = 5;
     public static final int LOSING_DEFICIT = 2;
-    public static final double SPEED_FACTOR = 1.12;
+    public static final double MOVES_PER_SECOND = 7.0;
 
     public enum MoveResult { MOVED, COLLECTED_COIN, HIT_PLAYER, BLOCKED }
 

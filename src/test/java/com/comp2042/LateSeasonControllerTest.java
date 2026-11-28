@@ -21,6 +21,13 @@ class LateSeasonControllerTest {
         onFxThread(() -> {
             Round round = new Round(Season.AUTUMN);
             try {
+                assertEquals(3, round.snake.getBody().size() + 1);
+                Point lastTail = round.snake.getBody().getFirst();
+                assertTrue(round.snake.tryMove('U', null));
+                assertTrue(round.snake.ateCoin(round.snake.getHead(), round.game.getMaxSnakeLength()));
+                List<Point> autumnBody = round.snake.getBody();
+                assertEquals(2, autumnBody.size());
+                Point autumnHead = round.snake.getHead();
                 // Keep the stationary test snake out of random barrage targets.
                 round.obstacles.getObstacles().add(round.snake.getHead());
                 assertEquals(24, PowerUpType.SHIELD.getSpawnPercent(round.game));
@@ -37,12 +44,14 @@ class LateSeasonControllerTest {
 
                 WinterChallenge winter = round.game.getWinter();
                 assertEquals(Season.WINTER, round.game.getSeason());
+                assertEquals(autumnHead, round.snake.getHead());
+                assertEquals(List.of(lastTail, autumnBody.get(0), autumnBody.get(1)), round.snake.getBody());
                 assertTrue(winter.isActive());
                 assertEquals(0, winter.getPlayerCoins());
                 assertEquals(0, winter.getRivalCoins());
                 assertFalse(winter.occupies(round.coin().getPos()));
-                assertFalse(round.game.getAutumn().getMeteors().isEnabled());
-                assertFalse(round.game.getAutumn().getLeaves().isEnabled());
+                assertTrue(round.game.getAutumn().getMeteors().stream().noneMatch(MeteorChallenge::isEnabled));
+                assertTrue(round.game.getAutumn().getLeaves().stream().noneMatch(MeteorChallenge::isEnabled));
                 assertTrue(round.obstacles.getObstacles().isEmpty());
                 assertEquals(25, round.game.getScorePoints());
                 assertTrue(round.scores.isEmpty());
@@ -63,8 +72,10 @@ class LateSeasonControllerTest {
                 round.putCoinNextToRival();
                 Coin firstCoin = round.coin();
                 round.press(KeyCode.LEFT);
-                // At 8.5 moves/s the player needs about 118 ms. The rival needs about 105 ms.
-                round.advance(0.110);
+                // At 7 moves/s the first rival step takes just under 143 ms.
+                round.advance(0.142);
+                assertEquals(0, round.game.getWinter().getRivalCoins());
+                round.advance(0.001);
 
                 assertEquals(1, round.game.getWinter().getRivalCoins());
                 assertNotSame(firstCoin, round.coin());
@@ -77,7 +88,7 @@ class LateSeasonControllerTest {
                 round.advance(100);
                 assertEquals(1, round.game.getWinter().getRivalCoins());
                 round.press(KeyCode.LEFT);
-                round.advance(0.110);
+                round.advance(0.143);
 
                 assertEquals(2, round.game.getWinter().getRivalCoins());
                 assertTrue(round.snake.getDead());

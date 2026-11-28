@@ -38,7 +38,7 @@ class SummerViewTest {
             assertFalse(allText(round.scene().getRoot()).contains("Collect a coin"));
             assertTrue(allText(round.scene().getRoot()).contains("Break clears blocks\non contact"));
             assertFalse(allText(round.scene().getRoot()).contains("Spring bonus"));
-            assertEquals(8.5, round.game().getSpeed());
+            assertEquals(6.5, round.game().getSpeed());
             return null;
         });
     }

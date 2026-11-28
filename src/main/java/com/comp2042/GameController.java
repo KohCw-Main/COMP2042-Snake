@@ -164,14 +164,14 @@ public class GameController {
         return hit || complete;
     }
 
-    /** The rival gets slightly more moves than the player, including during Slow Time. */
+    /** Advances the rival at its own rate, with the same Slow Time effect as the player. */
     private boolean moveWinterRival(double seconds, double slowSeconds) {
         WinterChallenge winter = game.getWinter();
         if (!winter.isActive()) {
             return false;
         }
         double effectiveSeconds = seconds - Math.min(seconds, slowSeconds) * 0.5;
-        rivalMoveProgress += effectiveSeconds * game.getSpeed() * WinterChallenge.SPEED_FACTOR;
+        rivalMoveProgress += effectiveSeconds * WinterChallenge.MOVES_PER_SECOND;
         if (rivalMoveProgress < 1) {
             return false;
         }
@@ -312,6 +312,7 @@ public class GameController {
     }
 
     private void startSeason() {
+        snek.adjustPhaseLength(game.getMaxSnakeLength());
         switch (game.getSeason()) {
             case SUMMER -> startSummer();
             case WINTER -> {
@@ -382,6 +383,8 @@ public class GameController {
             pauseAfterShieldHit();
         }
         if (moved) {
+            // Discard stale turns as cells are re-entered, keeping the tail's turn for regrowth.
+            gameView.clearTurnAt(snek.getHead());
             boolean collected = snek.ateCoin(coin.getPos(), game.getMaxSnakeLength());
             if (collected) {
                 collectCoin();
