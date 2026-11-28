@@ -37,6 +37,16 @@ public class GameView {
                 "resources/views/res/seasons/summer.png", 1024, 1024, true, true);
     }
 
+    private static final class AutumnBackground {
+        private static final Image IMAGE = new Image(
+                "resources/views/res/seasons/autumn.png", 1024, 1024, true, true);
+    }
+
+    private static final class WinterBackground {
+        private static final Image IMAGE = new Image(
+                "resources/views/res/seasons/winter.png", 1024, 1024, true, true);
+    }
+
     private static final class RivalSprites {
         private static final Image HEAD = recolor(imageHead);
         private static final Image BODY = recolor(imageBody);
@@ -237,22 +247,13 @@ public class GameView {
         if (game.getMode() != GameMode.UNLIMITED) {
             return;
         }
-        switch (game.getSeason()) {
-            case SPRING -> gc.drawImage(SpringBackground.IMAGE, 0, 0, width, height);
-            case SUMMER -> gc.drawImage(SummerBackground.IMAGE, 0, 0, width, height);
-            case AUTUMN -> drawSeasonTint(Color.web("#f8e6c8"), Color.web("#e4b880"));
-            case WINTER -> drawSeasonTint(Color.web("#e6f2f7"), Color.web("#b9d9e8"));
-        }
-    }
-
-    private void drawSeasonTint(Color background, Color border) {
-        double width = gridCanvas.getWidth();
-        double height = gridCanvas.getHeight();
-        double inset = 4 * renderScale;
-        gc.setFill(border);
-        gc.fillRect(0, 0, width, height);
-        gc.setFill(background);
-        gc.fillRect(inset, inset, width - 2 * inset, height - 2 * inset);
+        Image background = switch (game.getSeason()) {
+            case SPRING -> SpringBackground.IMAGE;
+            case SUMMER -> SummerBackground.IMAGE;
+            case AUTUMN -> AutumnBackground.IMAGE;
+            case WINTER -> WinterBackground.IMAGE;
+        };
+        gc.drawImage(background, 0, 0, width, height);
     }
 
     private void drawPowerUp(double cellSize) {
