@@ -21,8 +21,11 @@ public class PowerUpState {
             case SLOW -> slowSeconds = SLOW_SECONDS;
             case BREAK -> breakSeconds = BREAK_SECONDS;
             case SCORE_1_1, SCORE_1_5, SCORE_2 -> {
-                scoreMultiplier = Math.max(scoreMultiplier, type.getScoreMultiplier());
-                scoreSeconds = SCORE_SECONDS;
+                double multiplier = type.getScoreMultiplier();
+                if (multiplier >= scoreMultiplier) {
+                    scoreMultiplier = multiplier;
+                    scoreSeconds = SCORE_SECONDS;
+                }
             }
         }
     }

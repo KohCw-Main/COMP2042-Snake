@@ -30,7 +30,7 @@ class PowerUpExtensionTest {
     }
 
     @Test
-    void strongestMultiplierIsKeptAndEveryPickupRefreshesThirtySeconds() {
+    void equalAndStrongerMultipliersRefreshTheTimerAndWeakerMultipliersAreIgnored() {
         PowerUpState effects = new PowerUpState();
         effects.activate(PowerUpType.SCORE_1_1);
         assertEquals(1.1, effects.getScoreMultiplier());
@@ -40,13 +40,28 @@ class PowerUpExtensionTest {
         effects.activate(PowerUpType.SCORE_2);
         assertEquals(2, effects.getScoreMultiplier());
         assertEquals(30, effects.getScoreSeconds(), 1e-9);
+
+        effects.advance(29);
+        effects.activate(PowerUpType.SCORE_2);
+        assertEquals(2, effects.getScoreMultiplier());
+        assertEquals(30, effects.getScoreSeconds(), 1e-9);
+
         effects.advance(29);
         effects.activate(PowerUpType.SCORE_1_5);
         assertEquals(2, effects.getScoreMultiplier());
-        assertEquals(30, effects.getScoreSeconds(), 1e-9);
-        effects.advance(30);
+        assertEquals(1, effects.getScoreSeconds(), 1e-9);
+        effects.advance(1);
         assertEquals(1, effects.getScoreMultiplier());
         assertEquals(0, effects.getScoreSeconds());
+
+        effects.activate(PowerUpType.SCORE_1_5);
+        assertEquals(1.5, effects.getScoreMultiplier());
+        assertEquals(30, effects.getScoreSeconds(), 1e-9);
+
+        effects.advance(10);
+        effects.activate(PowerUpType.SCORE_1_1);
+        assertEquals(1.5, effects.getScoreMultiplier());
+        assertEquals(20, effects.getScoreSeconds(), 1e-9);
     }
 
     @Test

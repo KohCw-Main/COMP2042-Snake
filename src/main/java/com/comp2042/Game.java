@@ -12,7 +12,6 @@ public class Game {
     public static final int CLASSIC_HARD_OBSTACLES = 14;
     public static final double CLASSIC_SPEED_FACTOR = 0.8;
     public static final int UNLIMITED_SNAKE_LENGTH = 4;
-    public static final double SUMMER_SPEED_FACTOR = 0.8;
     private final Color color = Color.web("feffe4");
     private final int width;
     private final int height;
@@ -253,8 +252,7 @@ public class Game {
 
     public double getSpeed() {
         if (mode == GameMode.UNLIMITED) {
-            double factor = season == Season.SUMMER ? SUMMER_SPEED_FACTOR : 1;
-            return Math.round(8.5 * factor * 10) / 10.0;
+            return 8.5;
         }
         return Math.round((difficulty == 'H' ? 13 : 8.5) * CLASSIC_SPEED_FACTOR * 10) / 10.0;
     }

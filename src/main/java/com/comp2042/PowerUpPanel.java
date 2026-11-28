@@ -252,7 +252,7 @@ final class PowerUpPanel extends VBox {
         }
         return switch (game.getSeason()) {
             case SPRING -> game.isPowerUp() ? "Spring bonus:\nMore power-ups" : "Special pickups off";
-            case SUMMER -> "Summer bonus:\nSlower movement";
+            case SUMMER -> game.isPowerUp() ? "Break clears blocks\non contact" : "Special pickups off";
             case AUTUMN -> game.isPowerUp() ? "Autumn bonus:\nMore Shield drops" : "Special pickups off";
             case WINTER -> "Winter bonus:\nDouble coin points";
         };
