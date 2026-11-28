@@ -1,0 +1,226 @@
+package com.comp2042;
+
+import java.awt.Point;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
+
+import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.StackPane;
+import org.junit.jupiter.api.Test;
+
+import static com.comp2042.FxTestSupport.onFxThread;
+import static org.junit.jupiter.api.Assertions.*;
+
+class LateSeasonControllerTest {
+    @Test
+    void autumnUsesRunningTimeAndStartsWinterWithAFreeCoin() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.AUTUMN);
+            try {
+                // Keep the stationary test snake out of random barrage targets.
+                round.obstacles.getObstacles().add(round.snake.getHead());
+                assertEquals(24, PowerUpType.SHIELD.getSpawnPercent(round.game));
+                round.game.addPoints(25);
+                round.press(KeyCode.LEFT);
+                round.advance(12);
+                round.press(KeyCode.P);
+                round.advance(100);
+
+                assertEquals(18, round.game.getAutumn().getRemainingSeconds(), 1e-9);
+                assertEquals(Season.AUTUMN, round.game.getSeason());
+                round.press(KeyCode.LEFT);
+                round.advance(18);
+
+                WinterChallenge winter = round.game.getWinter();
+                assertEquals(Season.WINTER, round.game.getSeason());
+                assertTrue(winter.isActive());
+                assertEquals(0, winter.getPlayerCoins());
+                assertEquals(0, winter.getRivalCoins());
+                assertFalse(winter.occupies(round.coin().getPos()));
+                assertFalse(round.game.getAutumn().getMeteors().isEnabled());
+                assertFalse(round.game.getAutumn().getLeaves().isEnabled());
+                assertTrue(round.obstacles.getObstacles().isEmpty());
+                assertEquals(25, round.game.getScorePoints());
+                assertTrue(round.scores.isEmpty());
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void rivalCollectsTheSharedCoinAndTwoCoinDeficitEndsTheRunThroughShield() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.WINTER);
+            try {
+                round.game.addPoints(40);
+                round.game.getPowerUps().activate(PowerUpType.SHIELD);
+                round.putCoinNextToRival();
+                Coin firstCoin = round.coin();
+                round.press(KeyCode.LEFT);
+                // At 8.5 moves/s the player needs about 118 ms. The rival needs about 105 ms.
+                round.advance(0.110);
+
+                assertEquals(1, round.game.getWinter().getRivalCoins());
+                assertNotSame(firstCoin, round.coin());
+                assertFalse(round.game.getWinter().occupies(round.coin().getPos()));
+                assertEquals(40, round.game.getScorePoints());
+                assertFalse(round.snake.getDead());
+
+                round.putCoinNextToRival();
+                round.press(KeyCode.P);
+                round.advance(100);
+                assertEquals(1, round.game.getWinter().getRivalCoins());
+                round.press(KeyCode.LEFT);
+                round.advance(0.110);
+
+                assertEquals(2, round.game.getWinter().getRivalCoins());
+                assertTrue(round.snake.getDead());
+                assertTrue(round.game.getPowerUps().hasShield());
+                assertEquals(List.of(40.0), round.scores);
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void movingIntoTheRivalConsumesShieldThenEndsAnUnprotectedRun() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.WINTER);
+            try {
+                Point rivalHead = round.game.getWinter().getHead();
+                for (int y = round.snake.getHead().y; y > rivalHead.y; y--) {
+                    assertTrue(round.snake.tryMove('U', null));
+                    round.snake.ateCoin(new Point(-1, -1));
+                }
+                for (int x = round.snake.getHead().x; x > rivalHead.x + 1; x--) {
+                    assertTrue(round.snake.tryMove('L', null));
+                    round.snake.ateCoin(new Point(-1, -1));
+                }
+                Point playerHead = round.snake.getHead();
+                assertEquals(new Point(rivalHead.x + 1, rivalHead.y), playerHead);
+                round.game.getPowerUps().activate(PowerUpType.SHIELD);
+                round.press(KeyCode.LEFT);
+                round.invoke("tick");
+
+                assertFalse(round.snake.getDead());
+                assertFalse(round.game.getPowerUps().hasShield());
+                assertEquals(playerHead, round.snake.getHead());
+                assertTrue(round.scores.isEmpty());
+
+                round.press(KeyCode.LEFT);
+                round.invoke("tick");
+                assertTrue(round.snake.getDead());
+                assertEquals(List.of(0.0), round.scores);
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void fifthCoinLeadAwardsDoublePointsAndStartsTheNextSpring() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.WINTER);
+            try {
+                WinterChallenge winter = round.game.getWinter();
+                for (int i = 0; i < WinterChallenge.WINNING_LEAD - 1; i++) {
+                    winter.recordPlayerCoin();
+                }
+                round.game.addPoints(30);
+                round.game.getPowerUps().activate(PowerUpType.SCORE_1_5);
+                Point head = round.snake.getHead();
+                Point nextCell = new Point(head.x - 1, head.y);
+                round.putCoinAt(nextCell);
+                round.press(KeyCode.LEFT);
+                round.invoke("tick");
+
+                assertEquals(Season.SPRING, round.game.getSeason());
+                assertEquals(2, round.game.getStage());
+                assertEquals(0, round.game.getSpring().getCoins());
+                assertEquals(45, round.game.getScorePoints());
+                assertEquals(nextCell, round.snake.getHead());
+                assertNull(winter.getHead());
+                assertEquals(0, winter.getPlayerCoins());
+                assertEquals(0, winter.getRivalCoins());
+                assertTrue(round.scores.isEmpty());
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    private static final class Round {
+        final Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+        final Obstacle obstacles = new Obstacle(20, 20);
+        final Snake snake = game.createSnake(obstacles);
+        final GameController controller;
+        final AtomicLong clock = new AtomicLong();
+        final List<Double> scores = new ArrayList<>();
+
+        Round(Season season) {
+            while (game.getSeason() != season) {
+                game.beginNextPhase();
+            }
+            Coin coin = new Coin(20, 20, snake, obstacles);
+            GameView view = new GameView(game);
+            view.makeScene(new Scene(new StackPane(), 596, 440), snake, coin);
+            controller = new GameController(snake, coin, game, view, obstacles, null,
+                    new Random(1), scores::add, clock::get);
+            controller.startRound();
+        }
+
+        void press(KeyCode key) {
+            controller.handle(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key,
+                    false, false, false, false));
+        }
+
+        void advance(double seconds) throws ReflectiveOperationException {
+            clock.addAndGet(Math.round(seconds * 1_000_000_000));
+            invoke("updatePhaseClock");
+        }
+
+        void invoke(String name) throws ReflectiveOperationException {
+            var method = GameController.class.getDeclaredMethod(name);
+            method.setAccessible(true);
+            method.invoke(controller);
+        }
+
+        Coin coin() throws ReflectiveOperationException {
+            var field = GameController.class.getDeclaredField("coin");
+            field.setAccessible(true);
+            return (Coin) field.get(controller);
+        }
+
+        void putCoinNextToRival() throws ReflectiveOperationException {
+            WinterChallenge winter = game.getWinter();
+            Point head = winter.getHead();
+            for (Point cell : List.of(new Point(head.x + 1, head.y), new Point(head.x - 1, head.y),
+                    new Point(head.x, head.y + 1), new Point(head.x, head.y - 1))) {
+                if (cell.x >= 0 && cell.x < 20 && cell.y >= 0 && cell.y < 20 && !winter.occupies(cell)
+                        && !cell.equals(snake.getHead()) && !snake.getBody().contains(cell)) {
+                    putCoinAt(cell);
+                    return;
+                }
+            }
+            fail("Expected a free cell next to the rival");
+        }
+
+        void putCoinAt(Point cell) throws ReflectiveOperationException {
+            var field = GameController.class.getDeclaredField("coin");
+            field.setAccessible(true);
+            field.set(controller, new Coin(20, 20, snake, obstacles) {
+                @Override public Point getPos() { return new Point(cell); }
+            });
+        }
+    }
+}

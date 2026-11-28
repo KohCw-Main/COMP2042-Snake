@@ -38,8 +38,14 @@ public enum PowerUpType {
     }
 
     public int getSpawnPercent(Game game) {
-        return game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.SUMMER
-                ? summerSpawnPercent : getSpawnPercent(game.getMode());
+        if (game.getMode() == GameMode.CLASSIC) {
+            return classicSpawnPercent;
+        }
+        return switch (game.getSeason()) {
+            case SUMMER -> summerSpawnPercent;
+            case AUTUMN -> this == SHIELD ? 24 : spawnPercent;
+            default -> spawnPercent;
+        };
     }
 }
 

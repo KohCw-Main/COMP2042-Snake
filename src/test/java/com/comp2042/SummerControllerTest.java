@@ -274,7 +274,7 @@ class SummerControllerTest {
     }
 
     @Test
-    void twoHundredthMoveReturnsToSpringWithoutNeedingACoinOrPausing() throws Exception {
+    void twoHundredthMoveStartsAutumnWithoutNeedingACoinOrPausing() throws Exception {
         onFxThread(() -> {
             Round round = round(false);
             try {
@@ -296,7 +296,7 @@ class SummerControllerTest {
 
                 invoke(round, "tick");
 
-                assertEquals(Season.SPRING, round.game().getSeason());
+                assertEquals(Season.AUTUMN, round.game().getSeason());
                 assertSame(original, snake(round));
                 assertEquals(new Point(oldHead.x - 1, oldHead.y), original.getHead());
                 List<Point> expectedBody = new ArrayList<>(oldBody.subList(1, oldBody.size()));
@@ -306,10 +306,9 @@ class SummerControllerTest {
                 assertEquals(KeyCode.LEFT, read(round, "key"));
                 assertEquals(4, original.getBody().size() + 1);
                 assertEquals(40, round.game().getScorePoints());
-                assertEquals(2, round.game().getSpring().getRoundNumber());
-                assertEquals(0, round.game().getSpring().getCoins());
-                assertFalse(round.game().getSpring().isActive());
-                assertEquals(SpringChallenge.COIN_SECONDS, round.game().getSpring().getRemainingSeconds());
+                assertEquals(1, round.game().getStage());
+                assertTrue(round.game().getAutumn().isActive());
+                assertEquals(AutumnChallenge.SURVIVAL_SECONDS, round.game().getAutumn().getRemainingSeconds());
                 assertFalse(round.game().getSummer().isActive());
                 assertTrue(round.game().getSummer().getPendingCells().isEmpty());
                 assertTrue(round.obstacles().getObstacles().isEmpty());

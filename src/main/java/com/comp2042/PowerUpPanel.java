@@ -114,10 +114,11 @@ final class PowerUpPanel extends VBox {
 
     private void updateMeteorStatus() {
         if (game.getMode() == GameMode.UNLIMITED) {
-            if (game.getSeason() == Season.SUMMER) {
-                updateSummerStatus();
-            } else {
-                updateSpringStatus();
+            switch (game.getSeason()) {
+                case SPRING -> updateSpringStatus();
+                case SUMMER -> updateSummerStatus();
+                case AUTUMN -> updateAutumnStatus();
+                case WINTER -> updateWinterStatus();
             }
             return;
         }
@@ -140,10 +141,7 @@ final class PowerUpPanel extends VBox {
             }
         }
         meteorStatus.setText(text);
-        String style = "-fx-font-size: 11px; -fx-text-fill: " + color + ";";
-        if (!style.equals(meteorStatus.getStyle())) {
-            meteorStatus.setStyle(style);
-        }
+        setHazardStatusColor(color);
     }
 
     private void updateSpringStatus() {
@@ -162,10 +160,7 @@ final class PowerUpPanel extends VBox {
                 color = "#ff9477";
             }
         }
-        String style = "-fx-font-size: 11px; -fx-text-fill: " + color + ";";
-        if (!style.equals(meteorStatus.getStyle())) {
-            meteorStatus.setStyle(style);
-        }
+        setHazardStatusColor(color);
     }
 
     private void updateSummerStatus() {
@@ -177,7 +172,26 @@ final class PowerUpPanel extends VBox {
         } else {
             meteorStatus.setText("Dodge the blocks");
         }
-        String style = "-fx-font-size: 11px; -fx-text-fill: #b7c9b8;";
+        setHazardStatusColor("#b7c9b8");
+    }
+
+    private void updateAutumnStatus() {
+        meteorStatus.setText("Survive: " + timerText(game.getAutumn().getRemainingSeconds())
+                + "\nDodge meteors and leaves");
+        setHazardStatusColor("#b7c9b8");
+    }
+
+    private void updateWinterStatus() {
+        WinterChallenge winter = game.getWinter();
+        meteorStatus.setText(winter.hasLost() ? "Rival wins"
+                : "Lead by " + WinterChallenge.WINNING_LEAD + " to advance\nFall "
+                        + WinterChallenge.LOSING_DEFICIT + " behind and lose");
+        setHazardStatusColor(winter.getPlayerCoins() < winter.getRivalCoins()
+                ? "#ff9477" : "#b7c9b8");
+    }
+
+    private void setHazardStatusColor(String color) {
+        String style = "-fx-font-size: 11px; -fx-text-fill: " + color + ";";
         if (!style.equals(meteorStatus.getStyle())) {
             meteorStatus.setStyle(style);
         }
@@ -186,15 +200,20 @@ final class PowerUpPanel extends VBox {
     void update() {
         PowerUpState effects = game.getPowerUps();
         if (game.getMode() == GameMode.UNLIMITED) {
-            SpringChallenge spring = game.getSpring();
             boolean summer = game.getSeason() == Season.SUMMER;
             breakRow.setVisible(summer);
             breakRow.setManaged(summer);
             setSpacing(summer ? 10 : 14);
-            modeStatus.setText(summer ? "Unlimited / Summer\nRound " + spring.getRoundNumber()
-                    + "\nMoves: " + game.getSummer().getMoves() + " / " + SummerChallenge.MOVE_GOAL
-                    : "Unlimited / Spring\nRound " + spring.getRoundNumber()
-                    + "\nCoins: " + spring.getCoins() + " / " + SpringChallenge.COIN_GOAL);
+            String round = "\nRound " + game.getStage();
+            modeStatus.setText(switch (game.getSeason()) {
+                case SPRING -> "Unlimited / Spring" + round
+                        + "\nCoins: " + game.getSpring().getCoins() + " / " + SpringChallenge.COIN_GOAL;
+                case SUMMER -> "Unlimited / Summer" + round
+                        + "\nMoves: " + game.getSummer().getMoves() + " / " + SummerChallenge.MOVE_GOAL;
+                case AUTUMN -> "Unlimited / Autumn" + round;
+                case WINTER -> "Unlimited / Winter" + round + "\nYou: " + game.getWinter().getPlayerCoins()
+                        + "  Rival: " + game.getWinter().getRivalCoins();
+            });
         } else {
             String difficulty = switch (game.getDifficulty()) {
                 case 'E' -> "Easy";
@@ -224,11 +243,18 @@ final class PowerUpPanel extends VBox {
                         effects.getScoreMultiplier(), effects.getScoreSeconds())
                 : "Inactive";
         updateRow(scoreRow, scoreStatus, scoreText, effects.getScoreSeconds() > 0);
-        instructions.setText(shieldBlocked ? "Shield used.\nArrow key to resume"
-                : game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.SUMMER
-                        ? "Summer bonus:\nSlower movement"
-                : game.isPowerUp() ? game.getMode() == GameMode.UNLIMITED
-                        ? "Spring bonus:\nMore power-ups" : "Collect icons to\nactivate effects."
-                : "Special pickups off");
+        instructions.setText(shieldBlocked ? "Shield used.\nArrow key to resume" : phaseHint());
+    }
+
+    private String phaseHint() {
+        if (game.getMode() == GameMode.CLASSIC) {
+            return game.isPowerUp() ? "Collect icons to\nactivate effects." : "Special pickups off";
+        }
+        return switch (game.getSeason()) {
+            case SPRING -> game.isPowerUp() ? "Spring bonus:\nMore power-ups" : "Special pickups off";
+            case SUMMER -> "Summer bonus:\nSlower movement";
+            case AUTUMN -> game.isPowerUp() ? "Autumn bonus:\nMore Shield drops" : "Special pickups off";
+            case WINTER -> "Winter bonus:\nDouble coin points";
+        };
     }
 }

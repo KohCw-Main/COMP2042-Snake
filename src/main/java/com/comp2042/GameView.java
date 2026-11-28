@@ -11,6 +11,7 @@ import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
@@ -34,6 +35,33 @@ public class GameView {
     private static final class SummerBackground {
         private static final Image IMAGE = new Image(
                 "resources/views/res/seasons/summer.png", 1024, 1024, true, true);
+    }
+
+    private static final class RivalSprites {
+        private static final Image HEAD = recolor(imageHead);
+        private static final Image BODY = recolor(imageBody);
+        private static final Image TURN = recolor(imageTurn);
+        private static final Image TAIL = recolor(imageTail);
+
+        private static Image recolor(Image sprite) {
+            int width = (int) sprite.getWidth();
+            int height = (int) sprite.getHeight();
+            var result = new WritableImage(width, height);
+            var source = sprite.getPixelReader();
+            var destination = result.getPixelWriter();
+            for (int y = 0; y < height; y++) {
+                for (int x = 0; x < width; x++) {
+                    Color pixel = source.getColor(x, y);
+                    if (pixel.getGreen() > pixel.getRed() && pixel.getGreen() > pixel.getBlue()) {
+                        double shade = pixel.getGreen();
+                        pixel = new Color(0.08 + shade * 0.17, 0.16 + shade * 0.43,
+                                0.32 + shade * 0.65, pixel.getOpacity());
+                    }
+                    destination.setColor(x, y, pixel);
+                }
+            }
+            return result;
+        }
     }
 
     public Canvas gridCanvas;
@@ -168,20 +196,66 @@ public class GameView {
     }
 
     private void renderBoard() {
-        gc.setFill(game.getColor());
-        gc.fillRect(0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
-        if (game.getMode() == GameMode.UNLIMITED) {
-            Image background = game.getSeason() == Season.SUMMER
-                    ? SummerBackground.IMAGE : SpringBackground.IMAGE;
-            gc.drawImage(background, 0, 0, gridCanvas.getWidth(), gridCanvas.getHeight());
-        }
-
+        drawBackground();
         double cellSize = game.getMultiplier() * renderScale;
         drawSummerPreview(cellSize);
         Point coinPosition = displayedCoin.getPos();
         gc.drawImage(displayedCoin.getImage(), coinPosition.x * cellSize, coinPosition.y * cellSize,
                 cellSize - 3 * renderScale, cellSize - 3 * renderScale);
 
+        drawPowerUp(cellSize);
+        powerUpPanel.update();
+
+        List<Point> body = displayedSnake.getBody();
+        for (int index = 0; index < body.size(); index++) {
+            drawBody(displayedSnake, body, index);
+        }
+        drawHead(displayedSnake);
+        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.WINTER) {
+            drawRival(game.getWinter());
+        }
+
+        if (displayedObstacle != null) {
+            gc.setFill(displayedObstacle.getColor());
+            for (Point point : displayedObstacle.getObstacles()) {
+                gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
+            }
+        }
+        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.AUTUMN) {
+            drawBarrage(game.getAutumn().getMeteors(), false);
+            drawBarrage(game.getAutumn().getLeaves(), true);
+        } else {
+            drawBarrage(game.getMeteors(), false);
+        }
+    }
+
+    private void drawBackground() {
+        gc.setFill(game.getColor());
+        double width = gridCanvas.getWidth();
+        double height = gridCanvas.getHeight();
+        gc.fillRect(0, 0, width, height);
+        if (game.getMode() != GameMode.UNLIMITED) {
+            return;
+        }
+        switch (game.getSeason()) {
+            case SPRING -> gc.drawImage(SpringBackground.IMAGE, 0, 0, width, height);
+            case SUMMER -> gc.drawImage(SummerBackground.IMAGE, 0, 0, width, height);
+            case AUTUMN -> drawSeasonTint(Color.web("#f8e6c8"), Color.web("#e4b880"));
+            case WINTER -> drawSeasonTint(Color.web("#e6f2f7"), Color.web("#b9d9e8"));
+        }
+    }
+
+    private void drawSeasonTint(Color background, Color border) {
+        double width = gridCanvas.getWidth();
+        double height = gridCanvas.getHeight();
+        double inset = 4 * renderScale;
+        gc.setFill(border);
+        gc.fillRect(0, 0, width, height);
+        gc.setFill(background);
+        gc.fillRect(inset, inset, width - 2 * inset, height - 2 * inset);
+    }
+
+    private void drawPowerUp(double cellSize) {
         if (displayedPickup != null) {
             Image icon = powerUpPanel.imageFor(displayedPickup.getType());
             Point position = displayedPickup.getPos();
@@ -202,21 +276,6 @@ public class GameView {
                         (position.x + 0.5) * cellSize, (position.y + 0.93) * cellSize);
             }
         }
-        powerUpPanel.update();
-
-        List<Point> body = displayedSnake.getBody();
-        for (int index = 0; index < body.size(); index++) {
-            drawBody(displayedSnake, body, index);
-        }
-        drawHead(displayedSnake);
-
-        if (displayedObstacle != null) {
-            gc.setFill(displayedObstacle.getColor());
-            for (Point point : displayedObstacle.getObstacles()) {
-                gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
-            }
-        }
-        drawMeteor();
     }
 
     /** Marks future walls below sprites; pending cells remain marked until safe to place. */
@@ -238,10 +297,9 @@ public class GameView {
         }
         gc.restore();
     }
-    private void drawMeteor() {
-        MeteorChallenge meteors = game.getMeteors();
-        Point target = meteors.getTarget();
-        if (!meteors.isEnabled() || target == null) {
+    private void drawBarrage(MeteorChallenge barrage, boolean leaf) {
+        Point target = barrage.getTarget();
+        if (!barrage.isEnabled() || target == null) {
             return;
         }
 
@@ -249,38 +307,100 @@ public class GameView {
         double x = target.x * cell;
         double y = target.y * cell;
         gc.save();
-        if (meteors.getPhase() == MeteorChallenge.Phase.WARNING) {
-            gc.setFill(Color.color(1, 0.65, 0, 0.3));
+        if (barrage.getPhase() == MeteorChallenge.Phase.WARNING) {
+            gc.setFill(leaf ? Color.color(0.63, 0.16, 0.33, 0.28) : Color.color(1, 0.65, 0, 0.3));
             gc.fillRect(x, y, cell, cell);
-            gc.setStroke(Color.web("#b96b09"));
+            gc.setStroke(Color.web(leaf ? "#93294a" : "#b96b09"));
             gc.setLineWidth(Math.max(1, 1.5 * renderScale));
             gc.setLineDashes(3 * renderScale, 2 * renderScale);
             gc.strokeRect(x + renderScale, y + renderScale,
                     cell - 2 * renderScale, cell - 2 * renderScale);
-            gc.setFill(Color.web("#a04b00"));
-            gc.setFont(javafx.scene.text.Font.font("SF Pixelate", cell * 0.7));
-            gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
-            gc.fillText("!", x + cell / 2, y + cell * 0.8);
-
-            if (meteors.getRemainingSeconds() <= 0.8) {
-                double fallProgress = 1 - meteors.getRemainingSeconds() / 0.8;
-                double rockY = y + cell / 2 - (1 - fallProgress) * cell * 4;
-                gc.setFill(Color.web("#ff9b29"));
-                gc.fillRect(x + cell * 0.4, rockY - cell, cell * 0.2, cell);
-                gc.setFill(Color.web("#72503d"));
-                gc.fillOval(x + cell * 0.22, rockY - cell * 0.28, cell * 0.56, cell * 0.56);
-                gc.setFill(Color.web("#bc865a"));
-                gc.fillRect(x + cell * 0.32, rockY - cell * 0.15, cell * 0.18, cell * 0.18);
+            if (leaf) {
+                drawLeaf(x + cell / 2, y + cell / 2, cell * 0.52, 45, Color.web("#a83b57"));
+            } else {
+                gc.setFill(Color.web("#a04b00"));
+                gc.setFont(javafx.scene.text.Font.font("SF Pixelate", cell * 0.7));
+                gc.setTextAlign(javafx.scene.text.TextAlignment.CENTER);
+                gc.fillText("!", x + cell / 2, y + cell * 0.8);
             }
-        } else if (meteors.getPhase() == MeteorChallenge.Phase.IMPACT) {
-            gc.setFill(Color.web("#f26124"));
-            gc.fillRect(x, y, cell, cell);
-            gc.setFill(Color.web("#ffc740"));
-            gc.fillOval(x + cell * 0.1, y + cell * 0.1, cell * 0.8, cell * 0.8);
-            gc.setFill(Color.web("#fff3ab"));
-            gc.fillRect(x + cell * 0.3, y + cell * 0.3, cell * 0.4, cell * 0.4);
+            if (barrage.getRemainingSeconds() <= 0.8) {
+                double fallProgress = 1 - barrage.getRemainingSeconds() / 0.8;
+                double fallY = y + cell / 2 - (1 - fallProgress) * cell * 4;
+                if (leaf) {
+                    drawLeaf(x + cell / 2, fallY, cell * 0.74, 115 + 130 * fallProgress,
+                            Color.web("#c64246"));
+                } else {
+                    drawFallingMeteor(x, fallY, cell);
+                }
+            }
+        } else if (barrage.getPhase() == MeteorChallenge.Phase.IMPACT) {
+            if (leaf) {
+                gc.setFill(Color.web("#9a3152"));
+                gc.fillRect(x, y, cell, cell);
+                drawLeaf(x + cell / 2, y + cell / 2, cell * 0.85, 38, Color.web("#ffd27f"));
+            } else {
+                gc.setFill(Color.web("#f26124"));
+                gc.fillRect(x, y, cell, cell);
+                gc.setFill(Color.web("#ffc740"));
+                gc.fillOval(x + cell * 0.1, y + cell * 0.1, cell * 0.8, cell * 0.8);
+                gc.setFill(Color.web("#fff3ab"));
+                gc.fillRect(x + cell * 0.3, y + cell * 0.3, cell * 0.4, cell * 0.4);
+            }
         }
         gc.restore();
+    }
+
+    private void drawFallingMeteor(double x, double y, double cell) {
+        gc.setFill(Color.web("#ff9b29"));
+        gc.fillRect(x + cell * 0.4, y - cell, cell * 0.2, cell);
+        gc.setFill(Color.web("#72503d"));
+        gc.fillOval(x + cell * 0.22, y - cell * 0.28, cell * 0.56, cell * 0.56);
+        gc.setFill(Color.web("#bc865a"));
+        gc.fillRect(x + cell * 0.32, y - cell * 0.15, cell * 0.18, cell * 0.18);
+    }
+
+    private void drawLeaf(double x, double y, double size, double rotation, Color color) {
+        gc.save();
+        gc.translate(x, y);
+        gc.rotate(rotation);
+        gc.scale(size, size);
+        gc.setFill(color);
+        gc.fillPolygon(new double[]{0, .22, .33, .22, 0, -.22, -.33, -.22},
+                new double[]{-.5, -.25, .01, .23, .38, .23, .01, -.25}, 8);
+        gc.setStroke(Color.web("#73352d"));
+        gc.setLineWidth(.075);
+        gc.setLineDashes();
+        gc.strokeLine(0, -.30, 0, .48);
+        gc.restore();
+    }
+
+    private void drawRival(WinterChallenge winter) {
+        Point head = winter.getHead();
+        if (head == null) {
+            return;
+        }
+        List<Point> body = winter.getBody();
+        for (int index = 0; index < body.size(); index++) {
+            Point segment = body.get(index);
+            Point next = index + 1 < body.size() ? body.get(index + 1) : head;
+            if (index == 0) {
+                drawSprite(RivalSprites.TAIL, segment, tailRotation(segment, next));
+                continue;
+            }
+            Point previous = body.get(index - 1);
+            if (previous.x == next.x || previous.y == next.y) {
+                drawSprite(RivalSprites.BODY, segment, previous.x == next.x ? 0 : 270);
+            } else {
+                int horizontal = previous.y == segment.y ? previous.x : next.x;
+                int vertical = previous.x == segment.x ? previous.y : next.y;
+                int rotation = horizontal < segment.x ? 0 : 270;
+                if (vertical < segment.y) {
+                    rotation = horizontal < segment.x ? 90 : 180;
+                }
+                drawSprite(RivalSprites.TURN, segment, rotation);
+            }
+        }
+        drawSprite(RivalSprites.HEAD, head, winter.getSnakeDir());
     }
 
     private void drawHead(Snake snek) {
@@ -347,8 +467,10 @@ public class GameView {
     public void gameOver(Snake snek) {
         boolean timedOut = game.getMode() == GameMode.UNLIMITED
                 && game.getSeason() == Season.SPRING && game.getSpring().isExpired();
-        gameOverLabel.setText(timedOut ? "TIME UP" : "GAME OVER");
-        boolean ended = snek.getDead() || timedOut;
+        boolean rivalWon = game.getMode() == GameMode.UNLIMITED
+                && game.getSeason() == Season.WINTER && game.getWinter().hasLost();
+        gameOverLabel.setText(timedOut ? "TIME UP" : rivalWon ? "RIVAL WINS" : "GAME OVER");
+        boolean ended = snek.getDead() || timedOut || rivalWon;
         if (ended && !gameOverVis) {
             gameOverVis = true;
             gameOverLabel.setVisible(true);
