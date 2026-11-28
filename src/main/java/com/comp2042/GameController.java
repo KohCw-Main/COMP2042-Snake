@@ -35,6 +35,7 @@ public class GameController {
     private boolean phaseClockRunning;
     private boolean updatingPhaseClock;
     private long lastPhaseNanos;
+    private double rivalMoveProgress;
     private boolean roundStarted;
     private boolean scoreRecorded;
     private PowerUpPickup pickup;
@@ -106,7 +107,7 @@ public class GameController {
 
     /** Advances phase timers from real gameplay time, independently of movement ticks. */
     private boolean updatePhaseClock() {
-        if (!phaseClockRunning || updatingPhaseClock) {
+        if (!phaseClockRunning || updatingPhaseClock || snek.getDead()) {
             return false;
         }
         updatingPhaseClock = true;
@@ -115,25 +116,106 @@ public class GameController {
             double seconds = Math.max(0, (now - lastPhaseNanos) / 1_000_000_000.0);
             lastPhaseNanos = now;
             PowerUpState effects = game.getPowerUps();
-            if (game.getSeason() == Season.SPRING) {
-                game.getSpring().advance(seconds, effects.getSlowSeconds());
-            } else {
-                game.getSummer().advance(seconds);
-            }
+            double slowSeconds = effects.getSlowSeconds();
             effects.advance(seconds);
             animation.setRate(game.getSpeed() * effects.getSpeedFactor());
-            if (game.getSeason() == Season.SPRING && game.getSpring().isExpired()) {
-                snek.die();
-                animation.stop();
-                gameView.gameOver(snek);
-                finishRound();
+            switch (game.getSeason()) {
+                case SPRING -> {
+                    game.getSpring().advance(seconds, slowSeconds);
+                    if (game.getSpring().isExpired()) {
+                        endPhaseRun();
+                        return true;
+                    }
+                }
+                case SUMMER -> {
+                    game.getSummer().advance(seconds);
+                    if (placeSummerWalls()) {
+                        return true;
+                    }
+                }
+                case AUTUMN -> {
+                    return advanceAutumn(seconds);
+                }
+                case WINTER -> {
+                    if (moveWinterRival(seconds, slowSeconds)) {
+                        return true;
+                    }
+                }
             }
-            boolean hit = placeSummerWalls();
             gameView.refreshStatus();
-            return hit;
+            return false;
         } finally {
             updatingPhaseClock = false;
         }
+    }
+
+    private boolean advanceAutumn(double seconds) {
+        AutumnChallenge autumn = game.getAutumn();
+        boolean hit = autumn.advance(seconds, obstacle, snek.getHead());
+        if (hit) {
+            handlePhaseHit();
+        }
+        boolean complete = !snek.getDead() && autumn.isComplete();
+        if (complete) {
+            enterNextPhase();
+        }
+        redrawBoard();
+        gameView.gameOver(snek);
+        return hit || complete;
+    }
+
+    /** The rival gets slightly more moves than the player, including during Slow Time. */
+    private boolean moveWinterRival(double seconds, double slowSeconds) {
+        WinterChallenge winter = game.getWinter();
+        if (!winter.isActive()) {
+            return false;
+        }
+        double effectiveSeconds = seconds - Math.min(seconds, slowSeconds) * 0.5;
+        rivalMoveProgress += effectiveSeconds * game.getSpeed() * WinterChallenge.SPEED_FACTOR;
+        if (rivalMoveProgress < 1) {
+            return false;
+        }
+        while (rivalMoveProgress >= 1) {
+            rivalMoveProgress--;
+            switch (winter.move(coin.getPos(), snek, obstacle)) {
+                case HIT_PLAYER -> {
+                    // On resume the player gets a move before the rival can retry the collision.
+                    rivalMoveProgress = -1;
+                    handlePhaseHit();
+                    gameView.gameOver(snek);
+                    return true;
+                }
+                case COLLECTED_COIN -> {
+                    if (winter.hasLost()) {
+                        endPhaseRun();
+                        return true;
+                    }
+                    newCoin();
+                }
+                case BLOCKED -> rivalMoveProgress %= 1;
+                case MOVED -> { }
+            }
+        }
+        redrawBoard();
+        return false;
+    }
+
+    private void handlePhaseHit() {
+        snek.takeHit(game.getPowerUps());
+        if (snek.getDead()) {
+            animation.stop();
+            finishRound();
+        } else {
+            pauseAfterShieldHit();
+        }
+    }
+
+    private void endPhaseRun() {
+        snek.die();
+        animation.stop();
+        finishRound();
+        redrawBoard();
+        gameView.gameOver(snek);
     }
 
     /** Materializes the complete, announced formation once its three-second warning ends. */
@@ -217,6 +299,31 @@ public class GameController {
         }
     }
 
+    private void enterNextPhase() {
+        obstacle.reset();
+        pickup = null;
+        game.beginNextPhase();
+        startSeason();
+        lastPhaseNanos = nanoTime.getAsLong();
+        animation.setRate(game.getSpeed());
+        snek.ignoreBorders(false);
+        gameView.showShieldBlocked(false);
+        newCoin();
+    }
+
+    private void startSeason() {
+        switch (game.getSeason()) {
+            case SUMMER -> startSummer();
+            case WINTER -> {
+                if (!game.getWinter().isActive()) {
+                    game.getWinter().activate(snek, obstacle);
+                    rivalMoveProgress = 0;
+                }
+            }
+            case SPRING, AUTUMN -> { }
+        }
+    }
+
     private void pauseAfterShieldHit() {
         animation.stop();
         key = switch (snek.getSnakeDir()) {
@@ -268,7 +375,7 @@ public class GameController {
             snek.takeHit(effects);
             moved = false;
         } else {
-            moved = snek.tryMove(direction, effects, meteors::isDangerous);
+            moved = snek.tryMove(direction, effects, this::isDangerous);
         }
         game.incMaxScore(obstaclesBeforeMove - obstacle.getObstacles().size());
         if (!moved && !snek.getDead() && shieldReady) {
@@ -283,17 +390,8 @@ public class GameController {
             if (summerMove) {
                 game.getSummer().recordMove();
             }
-            boolean phaseComplete = game.getMode() == GameMode.UNLIMITED
-                    && (game.getSeason() == Season.SPRING
-                    ? game.getSpring().isComplete() : game.getSummer().isComplete());
-            if (phaseComplete) {
-                obstacle.reset();
-                pickup = null;
-                game.beginNextPhase();
-                startSummer();
-                snek.ignoreBorders(false);
-                gameView.showShieldBlocked(false);
-                newCoin();
+            if (game.getMode() == GameMode.UNLIMITED && game.isPhaseComplete()) {
+                enterNextPhase();
             } else if (collected) {
                 introduceObstacles();
                 if (!game.gameWon()) {
@@ -310,8 +408,7 @@ public class GameController {
         animation.setRate(game.getSpeed() * effects.getSpeedFactor());
         keyPressed = false;
         placeSummerWalls();
-        gameView.setPowerUpPickup(pickup);
-        gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
+        redrawBoard();
         gameView.gameWon();
         gameView.gameOver(snek);
         gameView.updateScoreLabel();
@@ -319,6 +416,22 @@ public class GameController {
             animation.stop();
             finishRound();
         }
+    }
+
+    private boolean isDangerous(Point cell) {
+        if (game.getMode() == GameMode.CLASSIC) {
+            return game.getMeteors().isDangerous(cell);
+        }
+        return switch (game.getSeason()) {
+            case AUTUMN -> game.getAutumn().isDangerous(cell);
+            case WINTER -> game.getWinter().occupies(cell);
+            case SPRING, SUMMER -> false;
+        };
+    }
+
+    private void redrawBoard() {
+        gameView.setPowerUpPickup(pickup);
+        gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
 
     private void finishRound() {
@@ -402,6 +515,7 @@ public class GameController {
         animation.setRate(game.getSpeed());
         roundStarted = false;
         scoreRecorded = false;
+        rivalMoveProgress = 0;
         pickup = null;
         obstaclesIntroduced = false;
         classicSilverSpawned = false;
@@ -418,8 +532,8 @@ public class GameController {
     }
 
     public void startRound() {
-        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.SUMMER) {
-            startSummer();
+        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() != Season.SPRING) {
+            startSeason();
             newCoin();
         }
         introduceObstacles();
@@ -445,12 +559,18 @@ public class GameController {
             game.activateClassicHazards();
             introduceObstacles();
         }
-        game.addPoints(coin.getPoints());
-        if (game.getMode() == GameMode.UNLIMITED) {
-            if (game.getSeason() == Season.SPRING) {
+        if (game.getMode() == GameMode.CLASSIC) {
+            game.addPoints(coin.getPoints());
+            return;
+        }
+        game.addPoints(coin.getPoints() * (game.getSeason() == Season.WINTER ? 2 : 1));
+        switch (game.getSeason()) {
+            case SPRING -> {
                 game.getSpring().collectCoin();
                 lastPhaseNanos = nanoTime.getAsLong();
             }
+            case WINTER -> game.getWinter().recordPlayerCoin();
+            case SUMMER, AUTUMN -> { }
         }
     }
 

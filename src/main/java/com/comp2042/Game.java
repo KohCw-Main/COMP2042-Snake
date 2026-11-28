@@ -27,6 +27,8 @@ public class Game {
     private final MeteorChallenge meteors;
     private final SpringChallenge spring = new SpringChallenge();
     private final SummerChallenge summer = new SummerChallenge();
+    private final AutumnChallenge autumn;
+    private final WinterChallenge winter;
     private Season season = Season.SPRING;
     private boolean classicHazardsStarted;
 
@@ -44,6 +46,8 @@ public class Game {
         multiplier = y > 50 ? 10 : 20;
         meteors = new MeteorChallenge(x, y,
                 false, difficulty, new Random());
+        autumn = new AutumnChallenge(x, y, new Random());
+        winter = new WinterChallenge(x, y);
     }
 
     public boolean gameWon() {
@@ -71,16 +75,13 @@ public class Game {
     }
 
     public void resetScore() {
-        powerUps.reset();
         classicHazardsStarted = false;
         score = 0;
         scoreTenths = 0;
         spring.reset();
-        summer.reset();
         season = Season.SPRING;
         maxScore = width * height - 2;
-        updateMeteorRules();
-        meteors.reset();
+        resetSeasonEffects();
     }
 
     public Color getColor() {
@@ -144,38 +145,76 @@ public class Game {
         return summer;
     }
 
+    public AutumnChallenge getAutumn() {
+        return autumn;
+    }
+
+    public WinterChallenge getWinter() {
+        return winter;
+    }
+
     public Season getSeason() {
         return season;
     }
 
     public boolean isPhaseActive() {
-        return season == Season.SPRING ? spring.isActive() : summer.isActive();
+        return switch (season) {
+            case SPRING -> spring.isActive();
+            case SUMMER -> summer.isActive();
+            case AUTUMN -> autumn.isActive();
+            case WINTER -> winter.isActive();
+        };
     }
 
-    /** Keeps planned obstacle cells free while their warning is visible. */
+    public boolean isPhaseComplete() {
+        return switch (season) {
+            case SPRING -> spring.isComplete();
+            case SUMMER -> summer.isComplete();
+            case AUTUMN -> autumn.isComplete();
+            case WINTER -> winter.isComplete();
+        };
+    }
+
+    /** Reserves future maze walls and occupied rival cells from pickup placement. */
     public List<Point> getReservedCells() {
-        return mode == GameMode.UNLIMITED && season == Season.SUMMER
-                ? summer.getPendingCells() : List.of();
+        if (mode != GameMode.UNLIMITED) {
+            return List.of();
+        }
+        return switch (season) {
+            case SUMMER -> summer.getPendingCells();
+            case WINTER -> winter.getOccupiedCells();
+            default -> List.of();
+        };
     }
 
-    /** Advances the two-season loop, keeping the snake and total score. */
+    /** Advances the seasonal cycle, keeping the snake and total score. */
     public void beginNextPhase() {
-        if (season == Season.SUMMER) {
-            beginNextSpring();
-            return;
+        season = switch (season) {
+            case SPRING -> Season.SUMMER;
+            case SUMMER -> Season.AUTUMN;
+            case AUTUMN -> Season.WINTER;
+            case WINTER -> Season.SPRING;
+        };
+        if (season == Season.SPRING) {
+            spring.nextRound();
         }
-        season = Season.SUMMER;
-        summer.reset();
-        powerUps.reset();
-        updateMeteorRules();
-        meteors.reset();
+        resetSeasonEffects();
+        if (season == Season.AUTUMN) {
+            autumn.activate();
+        }
     }
 
     /** Starts the next Spring phase without clearing the run's total score. */
     public void beginNextSpring() {
         season = Season.SPRING;
         spring.nextRound();
+        resetSeasonEffects();
+    }
+
+    private void resetSeasonEffects() {
         summer.reset();
+        autumn.reset();
+        winter.reset();
         powerUps.reset();
         updateMeteorRules();
         meteors.reset();
