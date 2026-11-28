@@ -26,6 +26,7 @@ class MainMenuControllerTest {
                 assertTrue(windows.getPrimaryStage().isResizable());
             } finally {
                 windows.getPrimaryStage().close();
+                windows.stopMusic();
             }
             return null;
         });

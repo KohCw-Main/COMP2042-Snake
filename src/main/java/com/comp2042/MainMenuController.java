@@ -161,24 +161,26 @@ public class MainMenuController {
     public void handleStart() {
         viewManager.initGameStage();
         Stage gameStage = viewManager.getGameStage();
-        launchSnake(gameStage);
+        Game game = createGame();
+        launchSnake(gameStage, game);
         gameStage.setScene(gameScene);
         gameStage.show();
         viewManager.getPrimaryStage().hide();
+        viewManager.playGameMusic(gameStage, game.getMode(), game.getSeason());
     }
 
     public void handleQuit() {
         Platform.exit();
     }
 
-    private void launchSnake(Stage gameStage) {
-        Game game = createGame();
+    private void launchSnake(Stage gameStage, Game game) {
         Obstacle obstacle = new Obstacle(game.getWidth(), game.getHeight());
         Snake snek = game.createSnake(obstacle);
         Coin coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
         GameView gameView = new GameView(game);
         GameController controller = new GameController(snek, coin, game, gameView,
-                obstacle, gameStage, this::saveUnlimitedScore);
+                obstacle, gameStage, this::saveUnlimitedScore,
+                season -> viewManager.playGameMusic(gameStage, game.getMode(), season));
 
         StackPane gamePane = new StackPane();
         gameScene = new Scene(gamePane, game.getWidth() * game.getMultiplier()

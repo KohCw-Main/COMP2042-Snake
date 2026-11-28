@@ -13,6 +13,13 @@ public class Main extends Application {
         viewManager.initalizeMainMenu();
     }
 
+    @Override
+    public void stop() {
+        if (viewManager != null) {
+            viewManager.stopMusic();
+        }
+    }
+
     public static void main(String[] args) {
         launch(args);
     }

@@ -6,6 +6,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Set;
 import java.awt.Point;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 import java.util.function.LongSupplier;
 
@@ -31,6 +32,7 @@ public class GameController {
 
     private final Random random;
     private final DoubleConsumer scoreRecorder;
+    private final Consumer<Season> seasonChanged;
     private final LongSupplier nanoTime;
     private boolean phaseClockRunning;
     private boolean updatingPhaseClock;
@@ -51,6 +53,13 @@ public class GameController {
         this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder);
     }
 
+    public GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                          Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
+                          Consumer<Season> seasonChanged) {
+        this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder,
+                System::nanoTime, seasonChanged);
+    }
+
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random) {
         this(snek, coin, game, gameView, obstacle, stage, random, score -> { });
@@ -64,8 +73,15 @@ public class GameController {
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime) {
+        this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, nanoTime, season -> { });
+    }
+
+    GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                   Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
+                   LongSupplier nanoTime, Consumer<Season> seasonChanged) {
         this.random = random;
         this.scoreRecorder = scoreRecorder;
+        this.seasonChanged = seasonChanged;
         this.nanoTime = nanoTime;
         this.snek = snek;
         this.coin = coin;
@@ -309,6 +325,7 @@ public class GameController {
         snek.ignoreBorders(false);
         gameView.showShieldBlocked(false);
         newCoin();
+        notifySeasonChanged();
     }
 
     private void startSeason() {
@@ -532,6 +549,13 @@ public class GameController {
         gameView.updateScoreLabel();
 
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
+        notifySeasonChanged();
+    }
+
+    private void notifySeasonChanged() {
+        if (game.getMode() == GameMode.UNLIMITED && (stage == null || stage.isShowing())) {
+            seasonChanged.accept(game.getSeason());
+        }
     }
 
     public void startRound() {
