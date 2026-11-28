@@ -14,6 +14,24 @@ class PowerUpSpawnTest {
         assertPercentages(GameMode.UNLIMITED, new int[]{24, 20, 12, 10, 8, 4, 0}, 22);
     }
 
+    @Test
+    void autumnOnlySpawnsSlowTimeAtItsExistingTenPercentRate() {
+        Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+        game.beginNextPhase();
+        game.beginNextPhase();
+        Obstacle obstacles = new Obstacle(20, 20);
+        obstacles.getObstacles().add(new Point(0, 0));
+        int slowDrops = 0;
+        for (int roll = 0; roll < 100; roll++) {
+            PowerUpType type = PowerUpPickup.rollType(game, obstacles, new FixedRoll(roll));
+            if (type != null) {
+                assertEquals(PowerUpType.SLOW, type);
+                slowDrops++;
+            }
+        }
+        assertEquals(10, slowDrops);
+    }
+
     private void assertPercentages(GameMode mode, int[] expected, int expectedMisses) {
         Game game = new Game(20, 20, true, 'N', mode);
         if (mode == GameMode.UNLIMITED) {

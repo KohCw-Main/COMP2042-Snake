@@ -14,8 +14,8 @@ public final class AutumnChallenge {
     private static final double LEAF_WAIT_SECONDS = 1.5;
     private static final double METEOR_WARNING_SECONDS = 1.2;
     private static final double LEAF_WARNING_SECONDS = 1;
-    private static final int SPAWN_SLOTS = 5;
-    private static final int PAIRED_SLOT = 2;
+    private static final int SPAWN_SLOTS = 7;
+    private static final int PAIRED_SLOT = SPAWN_SLOTS / 2;
     private static final double FIRST_METEOR_SECONDS = 1;
     private static final double FIRST_LEAF_SECONDS = 1.8;
 
@@ -43,7 +43,7 @@ public final class AutumnChallenge {
         return List.copyOf(group);
     }
 
-    /** Starts five staggered waves of each hazard, with an extra target in the middle wave. */
+    /** Starts staggered waves of each hazard, with an extra target in the middle wave. */
     public void activate() {
         if (started) {
             return;
