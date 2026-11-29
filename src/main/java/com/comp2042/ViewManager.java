@@ -24,7 +24,7 @@ public class ViewManager {
 
     public void initalizeMainMenu() {
         music.playMenu();
-        Scene mainScene = new Scene(new MainMenuController().createMenu());
+        Scene mainScene = new Scene(new MainMenuController(new LeaderboardStore(), this).createMenu());
 
         // Enables edge dragging, full screen and resizeable features.
         primaryStage.setScene(mainScene);
@@ -48,7 +48,7 @@ public class ViewManager {
         gameStage.setMinWidth(560);
         gameStage.setMinHeight(400);
         gameStage.setFullScreenExitKeyCombination(KeyCombination.NO_MATCH);
-        gameStage.setFullScreenExitHint("Press F11 or Escape to leave fullscreen");
+        gameStage.setFullScreenExitHint("Press F11 to leave fullscreen");
     }
 
     public Stage getGameStage() {
