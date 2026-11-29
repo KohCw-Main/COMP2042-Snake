@@ -12,6 +12,8 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -24,7 +26,7 @@ public class MainMenuController {
             .ofPattern("dd MMM yyyy HH:mm").withZone(ZoneId.systemDefault());
 
     private final LeaderboardStore leaderboard;
-    private final ViewManager viewManager = Main.getViewManager();
+    private final ViewManager viewManager;
     private char difficulty = 'N';
     private boolean powerUpsEnabled = true;
     private GameMode mode = GameMode.CLASSIC;
@@ -36,7 +38,12 @@ public class MainMenuController {
     }
 
     MainMenuController(LeaderboardStore leaderboard) {
+        this(leaderboard, Main.getViewManager());
+    }
+
+    MainMenuController(LeaderboardStore leaderboard, ViewManager viewManager) {
         this.leaderboard = leaderboard;
+        this.viewManager = viewManager;
     }
 
     public VBox createMenu() {
@@ -53,15 +60,15 @@ public class MainMenuController {
     }
 
     private void showMainMenu() {
-        Button powerUps = menuButton("powerUps", powerUpText(), () -> { });
+        Button powerUps = MainMenuButton.create("powerUps", powerUpText(), () -> { });
         powerUps.setOnAction(event -> {
             powerUpsEnabled = !powerUpsEnabled;
             powerUps.setText(powerUpText());
         });
         showScreen("Snake Game",
-                menuButton("play", "Play", this::showModeSelection),
+                MainMenuButton.create("play", "Play", this::showModeSelection),
                 powerUps,
-                menuButton("quit", "Quit", this::handleQuit));
+                MainMenuButton.create("quit", "Quit", this::handleQuit));
     }
 
     private String powerUpText() {
@@ -70,18 +77,18 @@ public class MainMenuController {
 
     private void showModeSelection() {
         showScreen("Snake Game",
-                menuButton("classicMode", "Classic mode", this::showClassicMenu),
-                menuButton("unlimitedMode", "Unlimited mode", this::showUnlimitedMenu),
-                menuButton("back", "Back", this::showMainMenu));
+                MainMenuButton.create("classicMode", "Classic mode", this::showClassicMenu),
+                MainMenuButton.create("unlimitedMode", "Unlimited mode", this::showUnlimitedMenu),
+                MainMenuButton.create("back", "Back", this::showMainMenu));
     }
 
     private void showClassicMenu() {
         mode = GameMode.CLASSIC;
         showScreen("Classic",
-                menuButton("easy", "Easy", () -> startClassic('E')),
-                menuButton("normal", "Normal", () -> startClassic('N')),
-                menuButton("hard", "Hard", () -> startClassic('H')),
-                menuButton("back", "Back", this::showModeSelection));
+                MainMenuButton.create("easy", "Easy", () -> startClassic('E')),
+                MainMenuButton.create("normal", "Normal", () -> startClassic('N')),
+                MainMenuButton.create("hard", "Hard", () -> startClassic('H')),
+                MainMenuButton.create("back", "Back", this::showModeSelection));
     }
 
     private void startClassic(char selectedDifficulty) {
@@ -93,9 +100,9 @@ public class MainMenuController {
     private void showUnlimitedMenu() {
         mode = GameMode.UNLIMITED;
         showScreen("Unlimited",
-                menuButton("newGame", "New game", this::handleStart),
-                menuButton("leaderboard", "Leaderboard", this::showLeaderboard),
-                menuButton("back", "Back", this::showModeSelection));
+                MainMenuButton.create("newGame", "New game", this::handleStart),
+                MainMenuButton.create("leaderboard", "Leaderboard", this::showLeaderboard),
+                MainMenuButton.create("back", "Back", this::showModeSelection));
     }
 
     private void showLeaderboard() {
@@ -125,7 +132,7 @@ public class MainMenuController {
         scoreList.setMinHeight(120);
         scoreList.setMaxSize(350, 180);
         showScreen("Leaderboard", scoreList,
-                menuButton("back", "Back", this::showUnlimitedMenu));
+                MainMenuButton.create("back", "Back", this::showUnlimitedMenu));
     }
 
     private Label scoreLabel(String text) {
@@ -139,18 +146,6 @@ public class MainMenuController {
         title.setId("title");
         menu.getChildren().setAll(title);
         menu.getChildren().addAll(content);
-    }
-
-    private Button menuButton(String id, String text, Runnable action) {
-        Button button = new Button(text);
-        button.setId(id);
-        button.setOnAction(event -> action.run());
-        button.getStyleClass().add("startAndQuitBtn");
-        button.setStyle("-fx-background-size: 100% 100%;");
-        button.setMinSize(290, 44);
-        button.setPrefSize(290, 44);
-        button.setMaxSize(290, 44);
-        return button;
     }
 
     Game createGame() {
@@ -180,15 +175,29 @@ public class MainMenuController {
         GameView gameView = new GameView(game);
         GameController controller = new GameController(snek, coin, game, gameView,
                 obstacle, gameStage, this::saveUnlimitedScore,
-                season -> viewManager.playGameMusic(gameStage, game.getMode(), season));
+                season -> viewManager.playGameMusic(gameStage, game.getMode(), season),
+                () -> returnToModeMenu(game.getMode()));
 
         StackPane gamePane = new StackPane();
         gameScene = new Scene(gamePane, game.getWidth() * game.getMultiplier()
                 + GameView.PANEL_GAP + GameView.PANEL_WIDTH,
                 game.getHeight() * game.getMultiplier() + GameView.SCORE_HEIGHT);
+        gameScene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ESCAPE) {
+                controller.handle(event);
+            }
+        });
         gameScene.setOnKeyPressed(controller::handle);
         gameView.makeScene(gameScene, snek, coin);
         controller.startRound();
+    }
+
+    private void returnToModeMenu(GameMode playedMode) {
+        switch (playedMode) {
+            case CLASSIC -> showClassicMenu();
+            case UNLIMITED -> showUnlimitedMenu();
+        }
+        viewManager.getPrimaryStage().show();
     }
 
     private void saveUnlimitedScore(double score) {

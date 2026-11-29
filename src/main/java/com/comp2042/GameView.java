@@ -9,11 +9,16 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.scene.transform.Scale;
@@ -92,6 +97,7 @@ public class GameView {
     private Obstacle displayedObstacle;
     private PowerUpPickup displayedPickup;
     private PowerUpPanel powerUpPanel;
+    private StackPane pauseMenu;
 
     public GameView(Game game) {
         this.game = game;
@@ -116,6 +122,15 @@ public class GameView {
         scoreLabel = new Label("Score: " + game.getScoreText());
         scoreLabel.setId("scoreLabel");
         powerUpPanel = new PowerUpPanel(game);
+        pauseMenu = new StackPane();
+        pauseMenu.setId("pauseMenu");
+        pauseMenu.setVisible(false);
+        pauseMenu.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
+                event.consume();
+                button.fire();
+            }
+        });
 
         Pane viewport = new Pane() {
             @Override
@@ -128,7 +143,8 @@ public class GameView {
         viewport.setMinSize(0, 0);
         viewport.getStylesheets().add(
                 Main.class.getResource("/resources/views/styling.css").toExternalForm());
-        viewport.getChildren().addAll(gridCanvas, gameOverLabel, gameWonLabel, scoreLabel, powerUpPanel);
+        viewport.getChildren().addAll(gridCanvas, gameOverLabel, gameWonLabel, scoreLabel, powerUpPanel,
+                pauseMenu);
         for (Node child : viewport.getChildren()) {
             child.setManaged(false);
         }
@@ -176,7 +192,28 @@ public class GameView {
         powerUpPanel.setLayoutX(left + boardWidth + PANEL_GAP * renderScale);
         powerUpPanel.setLayoutY(top);
         powerUpPanel.layout();
+        pauseMenu.resizeRelocate(0, 0, width, height);
         renderBoard();
+    }
+
+    void showPauseMenu(Runnable resume, Runnable quit) {
+        Label title = new Label("Paused");
+        title.setId("title");
+        Button resumeButton = MainMenuButton.create("resume", "Resume", resume);
+        Button quitButton = MainMenuButton.create("quit", "Quit", quit);
+        VBox card = new VBox(title, resumeButton, quitButton);
+        card.getStyleClass().add("pause-card");
+        card.setAlignment(Pos.CENTER);
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        pauseMenu.getChildren().setAll(card);
+        pauseMenu.setVisible(true);
+        resumeButton.requestFocus();
+    }
+
+    void hidePauseMenu() {
+        pauseMenu.setVisible(false);
+        pauseMenu.getChildren().clear();
+        pauseMenu.getParent().requestFocus();
     }
 
     public void showShieldBlocked(boolean blocked) {

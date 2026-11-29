@@ -33,7 +33,9 @@ public class GameController {
     private final Random random;
     private final DoubleConsumer scoreRecorder;
     private final Consumer<Season> seasonChanged;
+    private final Runnable returnToMenu;
     private final LongSupplier nanoTime;
+    private boolean pauseMenuOpen;
     private boolean phaseClockRunning;
     private boolean updatingPhaseClock;
     private long lastPhaseNanos;
@@ -56,8 +58,14 @@ public class GameController {
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
                           Consumer<Season> seasonChanged) {
+        this(snek, coin, game, gameView, obstacle, stage, scoreRecorder, seasonChanged, () -> { });
+    }
+
+    public GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                          Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
+                          Consumer<Season> seasonChanged, Runnable returnToMenu) {
         this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder,
-                System::nanoTime, seasonChanged);
+                System::nanoTime, seasonChanged, returnToMenu);
     }
 
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
@@ -79,9 +87,17 @@ public class GameController {
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime, Consumer<Season> seasonChanged) {
+        this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder,
+                nanoTime, seasonChanged, () -> { });
+    }
+
+    GameController(Snake snek, Coin coin, Game game, GameView gameView,
+                   Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
+                   LongSupplier nanoTime, Consumer<Season> seasonChanged, Runnable returnToMenu) {
         this.random = random;
         this.scoreRecorder = scoreRecorder;
         this.seasonChanged = seasonChanged;
+        this.returnToMenu = returnToMenu;
         this.nanoTime = nanoTime;
         this.snek = snek;
         this.coin = coin;
@@ -356,6 +372,9 @@ public class GameController {
     }
 
     private void tick() {
+        if (pauseMenuOpen) {
+            return;
+        }
         if (snek.getDead() || game.gameWon()) {
             animation.stop();
             finishRound();
@@ -463,6 +482,29 @@ public class GameController {
     }
 
     public void handle(KeyEvent event) {
+        if (event.getCode() == KeyCode.ESCAPE) {
+            event.consume();
+            if (pauseMenuOpen) {
+                resumeFromPauseMenu();
+            } else {
+                pauseMenuOpen = true;
+                animation.pause();
+                gameView.showPauseMenu(this::resumeFromPauseMenu, this::quitToMenu);
+            }
+            return;
+        }
+
+        if (event.getCode() == KeyCode.F11) {
+            if (stage != null) {
+                stage.setFullScreen(!stage.isFullScreen());
+            }
+            return;
+        }
+
+        if (pauseMenuOpen) {
+            return;
+        }
+
         if (event.getCode().isArrowKey() && !snek.getDead() && !game.gameWon()) {
             roundStarted = true;
             gameView.showShieldBlocked(false);
@@ -492,19 +534,30 @@ public class GameController {
         if (event.getCode().equals(KeyCode.MINUS)) {
             gameView.scaleToFullscreen(false, stage, obstacle, snek, coin);
         }
+    }
 
-        if (event.getCode().equals(KeyCode.F11)) {
-            stage.setFullScreen(!stage.isFullScreen());
+    private void resumeFromPauseMenu() {
+        if (!pauseMenuOpen) {
+            return;
         }
+        pauseMenuOpen = false;
+        gameView.hidePauseMenu();
+        if (animation.getStatus() == Animation.Status.PAUSED) {
+            animation.play();
+        }
+    }
 
-        if (event.getCode().equals(KeyCode.ESCAPE)) {
-            if (stage.isFullScreen()) {
-                stage.setFullScreen(false);
-                return;
-            }
-            MainMenuController mainMenuController = new MainMenuController();
-            mainMenuController.getViewManager().getPrimaryStage().show();
-            mainMenuController.getViewManager().getGameStage().close();
+    private void quitToMenu() {
+        if (!pauseMenuOpen) {
+            return;
+        }
+        pauseMenuOpen = false;
+        gameView.hidePauseMenu();
+        animation.stop();
+        finishRound();
+        returnToMenu.run();
+        if (stage != null) {
+            stage.close();
         }
     }
 
