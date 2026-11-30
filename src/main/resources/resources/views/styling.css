@@ -47,29 +47,28 @@
     -fx-font-size: 35;
 }
 
-#title {
+#title, .game-menu-title, #roundResultDetail {
     -fx-font-family: "SF Pixelate Shaded", bold;
+}
+
+#title, .game-menu-title {
     -fx-font-size: 40;
 }
 
-#gameOverLabel {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 30;
+#roundResultDetail {
+    -fx-font-size: 23;
 }
-#gameWonLabel {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 30;
-}
-#scoreLabel {
+
+#scoreLabel, #classicTimer {
     -fx-font-family: "SF Pixelate";
     -fx-font-size: 20;
 }
 
-#pauseMenu {
+.game-menu-overlay {
     -fx-background-color: rgba(22, 32, 26, 0.62);
 }
 
-.pause-card {
+.game-menu-card {
     -fx-background-color: white;
     -fx-background-radius: 8;
     -fx-effect: dropshadow(gaussian, rgba(15, 25, 19, 0.35), 22, 0, 0, 8);
@@ -77,7 +76,7 @@
     -fx-spacing: 18;
 }
 
-#pauseMenu .startAndQuitBtn:focused {
+.game-menu-overlay .startAndQuitBtn:focused {
     -fx-border-color: #24342d;
     -fx-border-width: 2;
     -fx-border-radius: 4;

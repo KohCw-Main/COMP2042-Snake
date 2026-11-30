@@ -104,24 +104,26 @@ class GameViewResizeTest {
     }
 
     @Test
-    void resizePreservesWinAndGameOverMessages() throws Exception {
+    void resizeKeepsWinAndLossMenusCentered() throws Exception {
         onFxThread(() -> {
             Round lost = newRound(20, 20);
+            lost.game().addPoints(25);
             lost.obstacles().getObstacles().add(new Point(9, 10));
             lost.snake().move('L');
             lost.view().gameOver(lost.snake());
+            lost.view().showRoundEndMenu(() -> { }, () -> { });
             resize(lost, 900, 500);
-            assertTrue(lost.view().gameOverLabel.isVisible());
-            assertLabelWithinBoard(lost.view().gameOverLabel, lost.view());
+            assertResultOverlay(lost, lost.view().gameOverLabel, "GAME OVER", "Score: 25");
 
             Round won = newRound(20, 20);
             for (int pickup = 0; pickup < 398; pickup++) {
                 won.game().incScore();
             }
+            won.view().updateClassicTimer(125);
             won.view().gameWon();
+            won.view().showRoundEndMenu(() -> { }, () -> { });
             resize(won, 500, 900);
-            assertTrue(won.view().gameWonLabel.isVisible());
-            assertLabelWithinBoard(won.view().gameWonLabel, won.view());
+            assertResultOverlay(won, won.view().gameWonLabel, "YOU WON!", "Time taken: 02:05");
             return null;
         });
     }
@@ -208,14 +210,36 @@ class GameViewResizeTest {
         assertEquals((height - totalHeight) / 2, view.gridCanvas.getLayoutY(), 0.01);
         assertEquals(view.gridCanvas.getLayoutY() + boardHeight, view.scoreLabel.getLayoutY(), 0.01);
         assertTrue(view.scoreLabel.getLayoutY() + view.scoreLabel.getHeight() <= height + 0.01);
+        Label timer = assertInstanceOf(Label.class, round.scene().lookup("#classicTimer"));
+        assertEquals(view.scoreLabel.getLayoutY(), timer.getLayoutY(), 0.01);
+        assertTrue(timer.getLayoutX() + 0.01 >= view.scoreLabel.getLayoutX() + view.scoreLabel.getWidth());
+        assertTrue(timer.getLayoutX() + timer.getWidth() <= view.gridCanvas.getLayoutX() + boardWidth + 0.01);
     }
 
-    private void assertLabelWithinBoard(Label label, GameView view) {
-        assertEquals(view.gridCanvas.getLayoutX(), label.getLayoutX(), 0.01);
-        assertEquals(view.gridCanvas.getWidth(), label.getWidth(), 0.01);
-        assertTrue(label.getLayoutY() >= view.gridCanvas.getLayoutY());
-        assertTrue(label.getLayoutY() + label.getHeight()
-                <= view.gridCanvas.getLayoutY() + view.gridCanvas.getHeight());
+    private void assertResultOverlay(Round round, Label title, String message, String detailText) {
+        Pane root = (Pane) round.scene().getRoot();
+        StackPane overlay = assertInstanceOf(StackPane.class, root.lookup("#roundEndMenu"));
+        overlay.layout();
+        assertTrue(overlay.isVisible());
+        assertTrue(title.isVisible());
+        assertSame(title, overlay.lookup("#" + title.getId()));
+        assertEquals(message, title.getText());
+        Label detail = assertInstanceOf(Label.class, overlay.lookup("#roundResultDetail"));
+        assertEquals(detailText, detail.getText());
+        assertEquals(title.getFont().getFamily(), detail.getFont().getFamily());
+        assertTrue(detail.getFont().getSize() < title.getFont().getSize());
+        var titleBounds = title.localToScene(title.getBoundsInLocal());
+        var detailBounds = detail.localToScene(detail.getBoundsInLocal());
+        var newGame = overlay.lookup("#newGame");
+        var buttonBounds = newGame.localToScene(newGame.getBoundsInLocal());
+        assertTrue(detailBounds.getMinY() >= titleBounds.getMaxY());
+        assertTrue(detailBounds.getMaxY() <= buttonBounds.getMinY());
+        assertEquals(root.getWidth(), overlay.getWidth(), 0.01);
+        assertEquals(root.getHeight(), overlay.getHeight(), 0.01);
+        var card = overlay.getChildren().getFirst();
+        var cardBounds = card.localToScene(card.getLayoutBounds());
+        assertEquals(root.getWidth() / 2, cardBounds.getCenterX(), 1);
+        assertEquals(root.getHeight() / 2, cardBounds.getCenterY(), 1);
     }
 
     private void press(GameController controller, KeyCode key) {

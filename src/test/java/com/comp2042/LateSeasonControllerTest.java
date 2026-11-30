@@ -17,6 +17,35 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LateSeasonControllerTest {
     @Test
+    void autumnImpactOpensTheRoundEndMenuWithoutAMovementTick() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.AUTUMN);
+            try {
+                // Reserve every other cell so the first meteor is aimed at the stationary head.
+                Point head = round.snake.getHead();
+                for (int x = 0; x < round.game.getWidth(); x++) {
+                    for (int y = 0; y < round.game.getHeight(); y++) {
+                        Point cell = new Point(x, y);
+                        if (!head.equals(cell)) {
+                            round.obstacles.getObstacles().add(cell);
+                        }
+                    }
+                }
+                MeteorChallenge meteor = round.game.getAutumn().getMeteors().getFirst();
+                round.press(KeyCode.LEFT);
+                round.advance(meteor.getRemainingSeconds() + meteor.getWarningSeconds());
+
+                assertTrue(round.snake.getDead());
+                assertTrue(round.scene.lookup("#roundEndMenu").isVisible());
+                assertEquals(List.of(0.0), round.scores);
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    @Test
     void autumnUsesRunningTimeAndStartsWinterWithAFreeCoin() throws Exception {
         onFxThread(() -> {
             Round round = new Round(Season.AUTUMN);
@@ -92,6 +121,7 @@ class LateSeasonControllerTest {
 
                 assertEquals(2, round.game.getWinter().getRivalCoins());
                 assertTrue(round.snake.getDead());
+                assertTrue(round.scene.lookup("#roundEndMenu").isVisible());
                 assertTrue(round.game.getPowerUps().hasShield());
                 assertEquals(List.of(40.0), round.scores);
             } finally {
@@ -188,6 +218,7 @@ class LateSeasonControllerTest {
         final Game game = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
         final Obstacle obstacles = new Obstacle(20, 20);
         final Snake snake = game.createSnake(obstacles);
+        final Scene scene = new Scene(new StackPane(), 596, 440);
         final GameController controller;
         final AtomicLong clock = new AtomicLong();
         final List<Double> scores = new ArrayList<>();
@@ -199,7 +230,7 @@ class LateSeasonControllerTest {
             }
             Coin coin = new Coin(20, 20, snake, obstacles);
             GameView view = new GameView(game);
-            view.makeScene(new Scene(new StackPane(), 596, 440), snake, coin);
+            view.makeScene(scene, snake, coin);
             controller = new GameController(snake, coin, game, view, obstacles, null,
                     new Random(1), scores::add, clock::get, seasonChanges::add);
             controller.startRound();
