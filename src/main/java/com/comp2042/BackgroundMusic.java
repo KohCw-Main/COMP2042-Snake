@@ -17,6 +17,10 @@ public final class BackgroundMusic implements AutoCloseable {
 
     private enum Track {
         MENU("/resources/audio/menu.mp3", 1),
+        CLASSIC_PHASE_ONE("/resources/audio/classic-phase1.mp3", 0.25),
+        CLASSIC_EASY_PHASE_TWO("/resources/audio/classic-easy-phase2.mp3", 0.25),
+        CLASSIC_NORMAL_PHASE_TWO("/resources/audio/classic-normal-phase2.mp3", 0.25),
+        CLASSIC_HARD_PHASE_TWO("/resources/audio/classic-hard-phase2.mp3", 0.25),
         SPRING_SUMMER("/resources/audio/spring-summer.mp3", 0.25),
         AUTUMN_WINTER("/resources/audio/autumn-winter.mp3", 0.4);
 
@@ -41,10 +45,10 @@ public final class BackgroundMusic implements AutoCloseable {
         play(Track.MENU);
     }
 
-    public void playGame(GameMode mode, Season season) {
-        Track track = switch (mode) {
-            case CLASSIC -> null;
-            case UNLIMITED -> switch (season) {
+    public void playGame(Game game) {
+        Track track = switch (game.getMode()) {
+            case CLASSIC -> classicTrack(game);
+            case UNLIMITED -> switch (game.getSeason()) {
                 case SPRING, SUMMER -> Track.SPRING_SUMMER;
                 case AUTUMN, WINTER -> Track.AUTUMN_WINTER;
             };
@@ -52,19 +56,29 @@ public final class BackgroundMusic implements AutoCloseable {
         play(track);
     }
 
+    private static Track classicTrack(Game game) {
+        if (!game.isClassicPhaseTwo()) {
+            return Track.CLASSIC_PHASE_ONE;
+        }
+        return switch (game.getDifficulty()) {
+            case 'E' -> Track.CLASSIC_EASY_PHASE_TWO;
+            case 'H' -> Track.CLASSIC_HARD_PHASE_TWO;
+            default -> Track.CLASSIC_NORMAL_PHASE_TWO;
+        };
+    }
+
     private void play(Track track) {
         if (closed || (pending != null && pending.track() == track)) {
             return;
         }
         cancelPending();
-        if (track == null) {
-            stopPlayback();
-        } else if (current == null || current.track() != track) {
-            if (current != null && (current.track() == Track.MENU || track == Track.MENU)) {
-                stopPlayback();
-            }
-            load(track);
+        if (current != null && current.track() == track) {
+            return;
         }
+        if (current != null && (current.track() == Track.MENU || track == Track.MENU)) {
+            stopPlayback();
+        }
+        load(track);
     }
 
     private void load(Track track) {

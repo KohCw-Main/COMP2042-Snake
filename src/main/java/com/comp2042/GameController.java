@@ -36,7 +36,7 @@ public class GameController {
 
     private final Random random;
     private final DoubleConsumer scoreRecorder;
-    private final Consumer<Season> seasonChanged;
+    private final Consumer<Game> phaseChanged;
     private final Runnable returnToMenu;
     private final LongSupplier nanoTime;
     private RoundMenu roundMenu = RoundMenu.NONE;
@@ -62,15 +62,15 @@ public class GameController {
 
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
-                          Consumer<Season> seasonChanged) {
-        this(snek, coin, game, gameView, obstacle, stage, scoreRecorder, seasonChanged, () -> { });
+                          Consumer<Game> phaseChanged) {
+        this(snek, coin, game, gameView, obstacle, stage, scoreRecorder, phaseChanged, () -> { });
     }
 
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
-                          Consumer<Season> seasonChanged, Runnable returnToMenu) {
+                          Consumer<Game> phaseChanged, Runnable returnToMenu) {
         this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder,
-                System::nanoTime, seasonChanged, returnToMenu);
+                System::nanoTime, phaseChanged, returnToMenu);
     }
 
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
@@ -86,22 +86,22 @@ public class GameController {
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime) {
-        this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, nanoTime, season -> { });
+        this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, nanoTime, state -> { });
     }
 
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
-                   LongSupplier nanoTime, Consumer<Season> seasonChanged) {
+                   LongSupplier nanoTime, Consumer<Game> phaseChanged) {
         this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder,
-                nanoTime, seasonChanged, () -> { });
+                nanoTime, phaseChanged, () -> { });
     }
 
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
-                   LongSupplier nanoTime, Consumer<Season> seasonChanged, Runnable returnToMenu) {
+                   LongSupplier nanoTime, Consumer<Game> phaseChanged, Runnable returnToMenu) {
         this.random = random;
         this.scoreRecorder = scoreRecorder;
-        this.seasonChanged = seasonChanged;
+        this.phaseChanged = phaseChanged;
         this.returnToMenu = returnToMenu;
         this.nanoTime = nanoTime;
         this.snek = snek;
@@ -353,7 +353,7 @@ public class GameController {
         snek.ignoreBorders(false);
         gameView.showShieldBlocked(false);
         newCoin();
-        notifySeasonChanged();
+        notifyPhaseChanged();
     }
 
     private void startSeason() {
@@ -645,12 +645,12 @@ public class GameController {
         gameView.updateScoreLabel();
 
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
-        notifySeasonChanged();
+        notifyPhaseChanged();
     }
 
-    private void notifySeasonChanged() {
-        if (game.getMode() == GameMode.UNLIMITED && (stage == null || stage.isShowing())) {
-            seasonChanged.accept(game.getSeason());
+    private void notifyPhaseChanged() {
+        if (stage == null || stage.isShowing()) {
+            phaseChanged.accept(game);
         }
     }
 
@@ -678,12 +678,16 @@ public class GameController {
     }
 
     private void collectCoin() {
-        if (coin instanceof SilverCoin && game.getMode() == GameMode.CLASSIC) {
-            game.activateClassicHazards();
-            introduceObstacles();
-        }
         if (game.getMode() == GameMode.CLASSIC) {
+            boolean alreadyInPhaseTwo = game.isClassicPhaseTwo();
+            if (coin instanceof SilverCoin) {
+                game.activateClassicHazards();
+                introduceObstacles();
+            }
             game.addPoints(coin.getPoints());
+            if (!alreadyInPhaseTwo && game.isClassicPhaseTwo()) {
+                notifyPhaseChanged();
+            }
             return;
         }
         game.addPoints(coin.getPoints() * (game.getSeason() == Season.WINTER ? 2 : 1));

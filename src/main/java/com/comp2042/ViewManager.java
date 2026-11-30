@@ -55,9 +55,9 @@ public class ViewManager {
         return gameStage;
     }
 
-    void playGameMusic(Stage stage, GameMode mode, Season season) {
+    void playGameMusic(Stage stage, Game game) {
         if (stage == gameStage && stage.isShowing() && !primaryStage.isShowing()) {
-            music.playGame(mode, season);
+            music.playGame(game);
         }
     }
 

@@ -1,6 +1,8 @@
 package com.comp2042;
 
 import java.awt.Point;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
 import javafx.scene.Scene;
 import javafx.scene.input.KeyCode;
@@ -14,7 +16,8 @@ import static com.comp2042.FxTestSupport.onFxThread;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ClassicBalanceTest {
-    private record Round(Game game, Snake snake, Obstacle obstacles, GameController controller) {
+    private record Round(Game game, Snake snake, Obstacle obstacles, GameController controller,
+                         List<Boolean> phaseChanges) {
     }
 
     @ParameterizedTest
@@ -33,6 +36,8 @@ class ClassicBalanceTest {
 
             assertEquals(150, round.game().getScorePoints());
             assertInstanceOf(SilverCoin.class, get(round.controller(), "coin"));
+            assertFalse(round.game().isClassicPhaseTwo());
+            assertTrue(round.phaseChanges().isEmpty());
             assertTrue(round.obstacles().getObstacles().isEmpty());
             assertFalse(round.game().getMeteors().isEnabled());
             assertEquals(3, round.snake().getBody().size() + 1);
@@ -41,6 +46,8 @@ class ClassicBalanceTest {
             tick(round);
 
             assertEquals(155, round.game().getScorePoints());
+            assertTrue(round.game().isClassicPhaseTwo());
+            assertEquals(List.of(true), round.phaseChanges());
             assertEquals(obstacleCount, round.obstacles().getObstacles().size());
             assertEquals(meteors, round.game().getMeteors().isEnabled());
             if (meteors) {
@@ -91,17 +98,49 @@ class ClassicBalanceTest {
             tick(round);
             assertEquals(14, round.obstacles().getObstacles().size());
             assertTrue(round.game().getMeteors().isEnabled());
+            assertEquals(List.of(true), round.phaseChanges());
 
             round.controller().handle(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB,
                     false, false, false, false));
 
             assertEquals(0, round.game().getScorePoints());
+            assertFalse(round.game().isClassicPhaseTwo());
+            assertEquals(List.of(true, false), round.phaseChanges());
             assertTrue(round.obstacles().getObstacles().isEmpty());
             assertFalse(round.game().getMeteors().isEnabled());
             assertEquals(Coin.class, get(round.controller(), "coin").getClass());
             round.game().addPoints(150);
             newCoin(round);
             assertInstanceOf(SilverCoin.class, get(round.controller(), "coin"));
+            return null;
+        });
+    }
+
+    @Test
+    void easyEntersPhaseTwoAtTheScoreMilestoneWithoutStartingHazards() throws Exception {
+        onFxThread(() -> {
+            Round round = round('E', false);
+            round.game().addPoints(140);
+            set(round.controller(), "coin", coinAt(round, new Point(9, 10), false));
+            tick(round);
+
+            assertEquals(145, round.game().getScorePoints());
+            assertFalse(round.game().isClassicPhaseTwo());
+            assertTrue(round.phaseChanges().isEmpty());
+
+            set(round.controller(), "coin", coinAt(round, new Point(8, 10), false));
+            tick(round);
+
+            assertEquals(150, round.game().getScorePoints());
+            assertTrue(round.game().isClassicPhaseTwo());
+            assertEquals(List.of(true), round.phaseChanges());
+            assertFalse(round.game().areObstaclesEnabled());
+            assertFalse(round.game().getMeteors().isEnabled());
+            assertEquals(Coin.class, get(round.controller(), "coin").getClass());
+
+            set(round.controller(), "coin", coinAt(round, new Point(7, 10), false));
+            tick(round);
+            assertEquals(List.of(true), round.phaseChanges());
             return null;
         });
     }
@@ -136,8 +175,10 @@ class ClassicBalanceTest {
                 return bound == 100 ? 99 : 0;
             }
         };
-        return new Round(game, snake, obstacles,
-                new GameController(snake, coin, game, view, obstacles, null, random));
+        List<Boolean> phaseChanges = new ArrayList<>();
+        GameController controller = new GameController(snake, coin, game, view, obstacles, null,
+                random, score -> { }, System::nanoTime, state -> phaseChanges.add(state.isClassicPhaseTwo()));
+        return new Round(game, snake, obstacles, controller, phaseChanges);
     }
 
     private Coin coinAt(Round round, Point position, boolean silver) {
