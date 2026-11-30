@@ -161,7 +161,7 @@ public class MainMenuController {
         gameStage.setScene(gameScene);
         gameStage.show();
         viewManager.getPrimaryStage().hide();
-        viewManager.playGameMusic(gameStage, game.getMode(), game.getSeason());
+        viewManager.playGameMusic(gameStage, game);
     }
 
     public void handleQuit() {
@@ -175,7 +175,7 @@ public class MainMenuController {
         GameView gameView = new GameView(game);
         GameController controller = new GameController(snek, coin, game, gameView,
                 obstacle, gameStage, this::saveUnlimitedScore,
-                season -> viewManager.playGameMusic(gameStage, game.getMode(), season),
+                state -> viewManager.playGameMusic(gameStage, state),
                 () -> returnToModeMenu(game.getMode()));
 
         StackPane gamePane = new StackPane();

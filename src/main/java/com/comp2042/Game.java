@@ -29,7 +29,7 @@ public class Game {
     private final AutumnChallenge autumn;
     private final WinterChallenge winter;
     private Season season = Season.SPRING;
-    private boolean classicHazardsStarted;
+    private boolean classicPhaseTwo;
 
     public Game(int x, int y, boolean powerUp, char difficulty) {
         this(x, y, powerUp, difficulty, GameMode.CLASSIC);
@@ -74,7 +74,7 @@ public class Game {
     }
 
     public void resetScore() {
-        classicHazardsStarted = false;
+        classicPhaseTwo = false;
         score = 0;
         scoreTenths = 0;
         spring.reset();
@@ -93,6 +93,9 @@ public class Game {
 
     public void addPoints(int points) {
         scoreTenths += Math.round(points * powerUps.getScoreMultiplier() * 10);
+        if (mode == GameMode.CLASSIC && difficulty == 'E' && hasReachedClassicMilestone()) {
+            classicPhaseTwo = true;
+        }
         updateMeteorRules();
     }
 
@@ -100,7 +103,7 @@ public class Game {
         if (mode == GameMode.UNLIMITED) {
             meteors.configure(false, 6);
         } else {
-            meteors.configure(classicHazardsStarted && difficulty == 'H', difficulty == 'H' ? 4 : 6);
+            meteors.configure(classicPhaseTwo && difficulty == 'H', difficulty == 'H' ? 4 : 6);
         }
     }
 
@@ -227,19 +230,28 @@ public class Game {
     }
 
     public boolean areObstaclesEnabled() {
-        return mode == GameMode.CLASSIC && classicHazardsStarted;
+        return isClassicPhaseTwo() && difficulty != 'E';
+    }
+
+    /** Easy advances on score alone. Normal and Hard advance when the silver coin is collected. */
+    public boolean isClassicPhaseTwo() {
+        return mode == GameMode.CLASSIC && classicPhaseTwo;
     }
 
     public boolean isClassicSilverDue() {
         return mode == GameMode.CLASSIC && difficulty != 'E'
-                && !classicHazardsStarted && scoreTenths >= CLASSIC_HAZARD_SCORE * 10L;
+                && !classicPhaseTwo && hasReachedClassicMilestone();
     }
 
     public void activateClassicHazards() {
         if (isClassicSilverDue()) {
-            classicHazardsStarted = true;
+            classicPhaseTwo = true;
             updateMeteorRules();
         }
+    }
+
+    private boolean hasReachedClassicMilestone() {
+        return scoreTenths >= CLASSIC_HAZARD_SCORE * 10L;
     }
 
     public int getClassicObstacleCount() {

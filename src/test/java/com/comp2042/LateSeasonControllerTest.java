@@ -261,7 +261,7 @@ class LateSeasonControllerTest {
             GameView view = new GameView(game);
             view.makeScene(scene, snake, coin);
             controller = new GameController(snake, coin, game, view, obstacles, null,
-                    new Random(1), scores::add, clock::get, seasonChanges::add);
+                    new Random(1), scores::add, clock::get, state -> seasonChanges.add(state.getSeason()));
             controller.startRound();
         }
 
