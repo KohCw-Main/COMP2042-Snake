@@ -177,7 +177,7 @@ final class PowerUpPanel extends VBox {
 
     private void updateAutumnStatus() {
         meteorStatus.setText("Survive: " + timerText(game.getAutumn().getRemainingSeconds())
-                + "\nDodge meteors and leaves");
+                + "\nDodge impacts\nand craters");
         setHazardStatusColor("#b7c9b8");
     }
 

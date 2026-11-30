@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LateSeasonViewTest {
     @Test
-    void autumnShowsBothKindsOfImpactAndTheSurvivalCountdown() throws Exception {
+    void autumnRendersWarningsImpactsAndRemainingMeteorCraters() throws Exception {
         onFxThread(() -> {
             Round round = round();
             round.game().beginNextPhase();
@@ -36,7 +36,8 @@ class LateSeasonViewTest {
 
             assertTrue(label(round, "phaseProgress").getText().contains("Unlimited / Autumn"));
             assertTrue(label(round, "phaseTimer").getText().contains("Survive: 27.5 s"));
-            Point meteor = autumn.getMeteors().getFirst().getTarget();
+            MeteorChallenge firstMeteor = autumn.getMeteors().getFirst();
+            Point meteor = firstMeteor.getTarget();
             Point leaf = firstLeaf.getTarget();
             assertNotEquals(meteor, leaf);
             var pixels = round.view().gridCanvas.snapshot(null, null).getPixelReader();
@@ -54,6 +55,19 @@ class LateSeasonViewTest {
                     assertNotEquals(before.getColor(x, y), pixels.getColor(x, y));
                 }
             }
+
+            autumn.advance(firstMeteor.getRemainingSeconds(), targetExclusions, null);
+            assertEquals(MeteorChallenge.Phase.WAITING, firstMeteor.getPhase());
+            assertTrue(autumn.getCraterCells().contains(meteor));
+            Coin overlappingCoin = new Coin(20, 20, round.snake(), round.obstacles()) {
+                @Override public Point getPos() { return new Point(meteor); }
+            };
+            round.view().drawGrid(overlappingCoin, round.snake(), round.obstacles(), round.view().gc, false, 0);
+            var craterPixels = round.view().gridCanvas.snapshot(null, null).getPixelReader();
+            assertEquals(Color.web("#49382f"), craterPixels.getColor(meteor.x * 20 + 18, meteor.y * 20 + 18),
+                    "The crater tile should remain visible beneath the coin");
+            Color coinCenter = craterPixels.getColor(meteor.x * 20 + 10, meteor.y * 20 + 10);
+            assertTrue(coinCenter.getRed() > 0.5, "The preexisting coin should remain visible");
             return null;
         });
     }
