@@ -24,6 +24,15 @@ class MainMenuControllerTest {
             try {
                 windows.initalizeMainMenu();
                 assertTrue(windows.getPrimaryStage().isResizable());
+                VBox menu = (VBox) windows.getPrimaryStage().getScene().getRoot();
+                menu.applyCss();
+                var background = menu.getBackground().getImages().getFirst();
+                assertTrue(background.getImage().getUrl().endsWith("/jungle-menu.png"));
+                assertTrue(background.getSize().isCover());
+                ((Button) menu.lookup("#play")).fire();
+                ((Button) menu.lookup("#classicMode")).fire();
+                menu.applyCss();
+                assertSame(background.getImage(), menu.getBackground().getImages().getFirst().getImage());
             } finally {
                 windows.getPrimaryStage().close();
                 windows.stopMusic();
