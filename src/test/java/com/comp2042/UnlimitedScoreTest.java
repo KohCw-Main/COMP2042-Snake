@@ -7,6 +7,7 @@ import java.util.List;
 import javafx.animation.Animation;
 import javafx.animation.Timeline;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
@@ -109,7 +110,7 @@ class UnlimitedScoreTest {
 
                 tick(round.controller());
                 assertTrue(round.snake().getDead());
-                press(round.controller(), KeyCode.TAB);
+                ((Button) round.stage().getScene().lookup("#roundEndMenu #newGame")).fire();
                 round.game().addPoints(10);
                 round.stage().close();
 

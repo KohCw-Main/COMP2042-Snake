@@ -3,6 +3,7 @@ package com.comp2042;
 import java.awt.Point;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -84,8 +85,6 @@ public class GameView {
     public Label gameOverLabel;
     public Label gameWonLabel;
     public Label scoreLabel;
-    private boolean gameOverVis = false;
-    private boolean gameWonVis = false;
 
     private final Game game;
     private double renderScale = 1;
@@ -98,6 +97,9 @@ public class GameView {
     private PowerUpPickup displayedPickup;
     private PowerUpPanel powerUpPanel;
     private StackPane pauseMenu;
+    private StackPane roundEndMenu;
+    private Label classicTimer;
+    private long classicElapsedSeconds;
 
     public GameView(Game game) {
         this.game = game;
@@ -115,22 +117,17 @@ public class GameView {
 
         gameOverLabel = new Label("GAME OVER");
         gameOverLabel.setId("gameOverLabel");
+        gameOverLabel.getStyleClass().add("game-menu-title");
         gameOverLabel.setVisible(false);
         gameWonLabel = new Label("YOU WON!");
         gameWonLabel.setId("gameWonLabel");
+        gameWonLabel.getStyleClass().add("game-menu-title");
         gameWonLabel.setVisible(false);
         scoreLabel = new Label("Score: " + game.getScoreText());
         scoreLabel.setId("scoreLabel");
         powerUpPanel = new PowerUpPanel(game);
-        pauseMenu = new StackPane();
-        pauseMenu.setId("pauseMenu");
-        pauseMenu.setVisible(false);
-        pauseMenu.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
-                event.consume();
-                button.fire();
-            }
-        });
+        pauseMenu = createMenuOverlay("pauseMenu");
+        roundEndMenu = createMenuOverlay("roundEndMenu");
 
         Pane viewport = new Pane() {
             @Override
@@ -143,13 +140,17 @@ public class GameView {
         viewport.setMinSize(0, 0);
         viewport.getStylesheets().add(
                 Main.class.getResource("/resources/views/styling.css").toExternalForm());
-        viewport.getChildren().addAll(gridCanvas, gameOverLabel, gameWonLabel, scoreLabel, powerUpPanel,
-                pauseMenu);
+        viewport.getChildren().addAll(gridCanvas, scoreLabel, powerUpPanel);
+        if (game.getMode() == GameMode.CLASSIC) {
+            classicTimer = new Label("Time: " + formatTime(classicElapsedSeconds));
+            classicTimer.setId("classicTimer");
+            classicTimer.setAlignment(Pos.CENTER);
+            viewport.getChildren().add(classicTimer);
+        }
+        viewport.getChildren().addAll(pauseMenu, roundEndMenu);
         for (Node child : viewport.getChildren()) {
             child.setManaged(false);
         }
-        gameOverLabel.setAlignment(Pos.CENTER);
-        gameWonLabel.setAlignment(Pos.CENTER);
         scoreLabel.setAlignment(Pos.CENTER);
         scene.setRoot(viewport);
         layoutBoard(scene.getWidth(), scene.getHeight());
@@ -182,38 +183,76 @@ public class GameView {
         gridCanvas.setHeight(boardHeight);
         gridCanvas.relocate(left, top);
         scoreLabel.setStyle("-fx-font-size: " + 20 * renderScale + "px;");
-        gameOverLabel.setStyle("-fx-font-size: " + 30 * renderScale + "px;");
-        gameWonLabel.setStyle("-fx-font-size: " + 30 * renderScale + "px;");
-        scoreLabel.resizeRelocate(left, top + boardHeight, boardWidth, scoreHeight);
-        gameOverLabel.resizeRelocate(left, top + 10 * renderScale, boardWidth, scoreHeight);
-        gameWonLabel.resizeRelocate(left, top + 10 * renderScale, boardWidth, scoreHeight);
+        double footerTop = top + boardHeight;
+        double scoreWidth = classicTimer == null ? boardWidth : boardWidth / 2;
+        scoreLabel.resizeRelocate(left, footerTop, scoreWidth, scoreHeight);
+        if (classicTimer != null) {
+            classicTimer.setStyle(scoreLabel.getStyle());
+            classicTimer.resizeRelocate(left + scoreWidth, footerTop, scoreWidth, scoreHeight);
+        }
         powerUpPanel.resize(PANEL_WIDTH, logicalHeight + SCORE_HEIGHT);
         powerUpPanel.getTransforms().setAll(new Scale(renderScale, renderScale));
         powerUpPanel.setLayoutX(left + boardWidth + PANEL_GAP * renderScale);
         powerUpPanel.setLayoutY(top);
         powerUpPanel.layout();
         pauseMenu.resizeRelocate(0, 0, width, height);
+        roundEndMenu.resizeRelocate(0, 0, width, height);
         renderBoard();
+    }
+
+    private static StackPane createMenuOverlay(String id) {
+        StackPane overlay = new StackPane();
+        overlay.setId(id);
+        overlay.getStyleClass().add("game-menu-overlay");
+        overlay.setVisible(false);
+        overlay.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.ENTER && event.getTarget() instanceof Button button) {
+                event.consume();
+                button.fire();
+            }
+        });
+        return overlay;
     }
 
     void showPauseMenu(Runnable resume, Runnable quit) {
         Label title = new Label("Paused");
         title.setId("title");
-        Button resumeButton = MainMenuButton.create("resume", "Resume", resume);
-        Button quitButton = MainMenuButton.create("quit", "Quit", quit);
-        VBox card = new VBox(title, resumeButton, quitButton);
-        card.getStyleClass().add("pause-card");
-        card.setAlignment(Pos.CENTER);
-        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        pauseMenu.getChildren().setAll(card);
-        pauseMenu.setVisible(true);
-        resumeButton.requestFocus();
+        showMenuOverlay(pauseMenu, title, MainMenuButton.create("resume", "Resume", resume),
+                MainMenuButton.create("quit", "Quit", quit));
     }
 
     void hidePauseMenu() {
-        pauseMenu.setVisible(false);
-        pauseMenu.getChildren().clear();
-        pauseMenu.getParent().requestFocus();
+        hideMenuOverlay(pauseMenu);
+    }
+
+    void showRoundEndMenu(Runnable newGame, Runnable quit) {
+        boolean won = gameWonLabel.isVisible();
+        Label result = won ? gameWonLabel : gameOverLabel;
+        if (result.isVisible() && !roundEndMenu.isVisible()) {
+            Label detail = new Label(won ? "Time taken: " + formatTime(classicElapsedSeconds)
+                    : "Score: " + game.getScoreText());
+            detail.setId("roundResultDetail");
+            VBox heading = new VBox(6, result, detail);
+            heading.setAlignment(Pos.CENTER);
+            showMenuOverlay(roundEndMenu, heading, MainMenuButton.create("newGame", "New game", newGame),
+                    MainMenuButton.create("quit", "Quit", quit));
+        }
+    }
+
+    private static void showMenuOverlay(StackPane overlay, Node heading, Button primary, Button secondary) {
+        VBox card = new VBox(heading, primary, secondary);
+        card.getStyleClass().add("game-menu-card");
+        card.setAlignment(Pos.CENTER);
+        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        overlay.getChildren().setAll(card);
+        overlay.setVisible(true);
+        primary.requestFocus();
+    }
+
+    private static void hideMenuOverlay(StackPane overlay) {
+        overlay.setVisible(false);
+        overlay.getChildren().clear();
+        overlay.getParent().requestFocus();
     }
 
     public void showShieldBlocked(boolean blocked) {
@@ -512,28 +551,34 @@ public class GameView {
         boolean rivalWon = game.getMode() == GameMode.UNLIMITED
                 && game.getSeason() == Season.WINTER && game.getWinter().hasLost();
         gameOverLabel.setText(timedOut ? "TIME UP" : rivalWon ? "RIVAL WINS" : "GAME OVER");
-        boolean ended = snek.getDead() || timedOut || rivalWon;
-        if (ended && !gameOverVis) {
-            gameOverVis = true;
-            gameOverLabel.setVisible(true);
-        } else if (!ended && gameOverVis) {
-            gameOverLabel.setVisible(false);
-            gameOverVis = false;
-        }
+        gameOverLabel.setVisible(snek.getDead() || timedOut || rivalWon);
+        hideRoundEndMenuIfCleared();
     }
 
     public void gameWon() {
-        if (game.gameWon() && !gameWonVis) {
-            gameWonVis = true;
-            gameWonLabel.setVisible(true);
-        } else if (!game.gameWon() && gameWonVis) {
-            gameWonVis = false;
-            gameWonLabel.setVisible(false);
+        gameWonLabel.setVisible(game.gameWon());
+        hideRoundEndMenuIfCleared();
+    }
+
+    private void hideRoundEndMenuIfCleared() {
+        if (roundEndMenu.isVisible() && !gameOverLabel.isVisible() && !gameWonLabel.isVisible()) {
+            hideMenuOverlay(roundEndMenu);
         }
     }
 
     public void updateScoreLabel() {
         scoreLabel.setText("Score: " + game.getScoreText());
+    }
+
+    void updateClassicTimer(long elapsedSeconds) {
+        classicElapsedSeconds = elapsedSeconds;
+        if (classicTimer != null) {
+            classicTimer.setText("Time: " + formatTime(elapsedSeconds));
+        }
+    }
+
+    private static String formatTime(long elapsedSeconds) {
+        return String.format(Locale.ROOT, "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60);
     }
 
 }

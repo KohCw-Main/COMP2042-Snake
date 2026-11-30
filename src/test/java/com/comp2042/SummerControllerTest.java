@@ -112,6 +112,7 @@ class SummerControllerTest {
                 advance(round, SummerChallenge.PREVIEW_SECONDS);
 
                 assertTrue(snake(round).getDead());
+                assertTrue(round.view().gridCanvas.getScene().lookup("#roundEndMenu").isVisible());
                 assertTrue(round.obstacles().getObstacles().contains(hit));
                 assertTrue(round.game().getSummer().getPendingCells().isEmpty());
                 assertEquals(0, round.game().getSummer().getMoves());

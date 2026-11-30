@@ -20,6 +20,10 @@ import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
 public class GameController {
+    private enum RoundMenu { NONE, PAUSE, RESULT, LEAVING }
+
+    private static final long NANOS_PER_SECOND = 1_000_000_000L;
+
     private Snake snek;
     private Coin coin;
     private GameView gameView;
@@ -35,10 +39,11 @@ public class GameController {
     private final Consumer<Season> seasonChanged;
     private final Runnable returnToMenu;
     private final LongSupplier nanoTime;
-    private boolean pauseMenuOpen;
+    private RoundMenu roundMenu = RoundMenu.NONE;
     private boolean phaseClockRunning;
     private boolean updatingPhaseClock;
     private long lastPhaseNanos;
+    private long classicElapsedNanos;
     private double rivalMoveProgress;
     private boolean roundStarted;
     private boolean scoreRecorded;
@@ -108,6 +113,7 @@ public class GameController {
         this.obstacle = obstacle;
         if (stage != null) { // Checks if controller have a game window and registers a callback with the game window.
             stage.addEventHandler(WindowEvent.WINDOW_HIDDEN, event -> {
+                roundMenu = RoundMenu.LEAVING;
                 animation.stop();
                 finishRound();
             });
@@ -115,19 +121,17 @@ public class GameController {
         animation.setCycleCount(Animation.INDEFINITE);
         animation.setRate(game.getSpeed());
         phaseClock.setCycleCount(Animation.INDEFINITE);
-        if (game.getMode() == GameMode.UNLIMITED) {
-            animation.statusProperty().addListener((property, previous, status) -> {
-                if (status == Animation.Status.RUNNING) {
-                    lastPhaseNanos = nanoTime.getAsLong();
-                    phaseClockRunning = true;
-                    phaseClock.playFromStart();
-                } else {
-                    updatePhaseClock();
-                    phaseClockRunning = false;
-                    phaseClock.stop();
-                }
-            });
-        }
+        animation.statusProperty().addListener((property, previous, status) -> {
+            if (status == Animation.Status.RUNNING) {
+                lastPhaseNanos = nanoTime.getAsLong();
+                phaseClockRunning = true;
+                phaseClock.playFromStart();
+            } else {
+                updatePhaseClock();
+                phaseClockRunning = false;
+                phaseClock.stop();
+            }
+        });
         gameView.setPowerUpPickup(pickup);
     }
 
@@ -137,16 +141,26 @@ public class GameController {
     private final Timeline phaseClock = new Timeline(
             new KeyFrame(Duration.millis(50), event -> updatePhaseClock()));
 
-    /** Advances phase timers from real gameplay time, independently of movement ticks. */
+    /** Advances the Classic timer or Unlimited phase from real gameplay time. */
     private boolean updatePhaseClock() {
-        if (!phaseClockRunning || updatingPhaseClock || snek.getDead()) {
+        if (!phaseClockRunning || updatingPhaseClock) {
             return false;
         }
         updatingPhaseClock = true;
         try {
-            long now = nanoTime.getAsLong();
-            double seconds = Math.max(0, (now - lastPhaseNanos) / 1_000_000_000.0);
-            lastPhaseNanos = now;
+            if (game.getMode() == GameMode.CLASSIC) {
+                long previousSeconds = classicElapsedNanos / NANOS_PER_SECOND;
+                classicElapsedNanos += elapsedSinceClockUpdate();
+                long elapsedSeconds = classicElapsedNanos / NANOS_PER_SECOND;
+                if (elapsedSeconds != previousSeconds) {
+                    gameView.updateClassicTimer(elapsedSeconds);
+                }
+                return false;
+            }
+            if (snek.getDead()) {
+                return false;
+            }
+            double seconds = (double) elapsedSinceClockUpdate() / NANOS_PER_SECOND;
             PowerUpState effects = game.getPowerUps();
             double slowSeconds = effects.getSlowSeconds();
             effects.advance(seconds);
@@ -181,18 +195,27 @@ public class GameController {
         }
     }
 
+    private long elapsedSinceClockUpdate() {
+        long now = nanoTime.getAsLong();
+        long elapsed = Math.max(0, now - lastPhaseNanos);
+        lastPhaseNanos = now;
+        return elapsed;
+    }
+
     private boolean advanceAutumn(double seconds) {
         AutumnChallenge autumn = game.getAutumn();
         boolean hit = autumn.advance(seconds, obstacle, snek.getHead());
         if (hit) {
             handlePhaseHit();
+            if (snek.getDead()) {
+                return true;
+            }
         }
-        boolean complete = !snek.getDead() && autumn.isComplete();
+        boolean complete = autumn.isComplete();
         if (complete) {
             enterNextPhase();
         }
         redrawBoard();
-        gameView.gameOver(snek);
         return hit || complete;
     }
 
@@ -214,7 +237,6 @@ public class GameController {
                     // On resume the player gets a move before the rival can retry the collision.
                     rivalMoveProgress = -1;
                     handlePhaseHit();
-                    gameView.gameOver(snek);
                     return true;
                 }
                 case COLLECTED_COIN -> {
@@ -234,20 +256,14 @@ public class GameController {
 
     private void handlePhaseHit() {
         snek.takeHit(game.getPowerUps());
-        if (snek.getDead()) {
-            animation.stop();
-            finishRound();
-        } else {
+        if (!showRoundEndIfNeeded()) {
             pauseAfterShieldHit();
         }
     }
 
     private void endPhaseRun() {
         snek.die();
-        animation.stop();
-        finishRound();
-        redrawBoard();
-        gameView.gameOver(snek);
+        showRoundEndIfNeeded();
     }
 
     /** Materializes the complete, announced formation once its three-second warning ends. */
@@ -273,23 +289,19 @@ public class GameController {
         boolean overlapping = walls.stream().anyMatch(occupied::contains);
         boolean hit = overlapping && !game.getPowerUps().hasBreak();
         if (hit) {
-            snek.takeHit(game.getPowerUps());
+            handlePhaseHit();
             if (snek.getDead()) {
-                animation.stop();
-                finishRound();
-            } else {
-                pauseAfterShieldHit();
+                return true;
             }
         }
-        if (overlapping && !snek.getDead()) {
+        if (overlapping) {
             var originalWalls = new HashSet<>(obstacle.getObstacles());
             obstacle.getObstacles().removeIf(occupied::contains);
             if (hit) {
                 clearShieldEscapeRoute(originalWalls);
             }
         }
-        gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
-        gameView.gameOver(snek);
+        redrawBoard();
         return hit;
     }
 
@@ -372,12 +384,7 @@ public class GameController {
     }
 
     private void tick() {
-        if (pauseMenuOpen) {
-            return;
-        }
-        if (snek.getDead() || game.gameWon()) {
-            animation.stop();
-            finishRound();
+        if (roundMenu != RoundMenu.NONE || showRoundEndIfNeeded()) {
             return;
         }
 
@@ -447,13 +454,9 @@ public class GameController {
         animation.setRate(game.getSpeed() * effects.getSpeedFactor());
         keyPressed = false;
         placeSummerWalls();
-        redrawBoard();
-        gameView.gameWon();
-        gameView.gameOver(snek);
-        gameView.updateScoreLabel();
-        if (snek.getDead() || game.gameWon()) {
-            animation.stop();
-            finishRound();
+        if (!showRoundEndIfNeeded()) {
+            redrawBoard();
+            gameView.updateScoreLabel();
         }
     }
 
@@ -473,6 +476,27 @@ public class GameController {
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
 
+    private boolean showRoundEndIfNeeded() {
+        if (!snek.getDead() && !game.gameWon()) {
+            return false;
+        }
+        if (roundMenu == RoundMenu.RESULT || roundMenu == RoundMenu.LEAVING) {
+            return true;
+        }
+        if (roundMenu == RoundMenu.PAUSE) {
+            gameView.hidePauseMenu();
+        }
+        roundMenu = RoundMenu.RESULT;
+        animation.stop();
+        finishRound();
+        redrawBoard();
+        gameView.gameWon();
+        gameView.gameOver(snek);
+        gameView.updateScoreLabel();
+        gameView.showRoundEndMenu(this::newGameFromResult, this::quitToMenu);
+        return true;
+    }
+
     private void finishRound() {
         if (game.getMode() == GameMode.UNLIMITED && !scoreRecorded
                 && (roundStarted || snek.getDead() || game.getScorePoints() > 0)) {
@@ -484,12 +508,18 @@ public class GameController {
     public void handle(KeyEvent event) {
         if (event.getCode() == KeyCode.ESCAPE) {
             event.consume();
-            if (pauseMenuOpen) {
+            if (roundMenu == RoundMenu.LEAVING || showRoundEndIfNeeded()) {
+                return;
+            }
+            if (roundMenu == RoundMenu.PAUSE) {
                 resumeFromPauseMenu();
             } else {
-                pauseMenuOpen = true;
                 animation.pause();
-                gameView.showPauseMenu(this::resumeFromPauseMenu, this::quitToMenu);
+                // Pausing accounts for elapsed play time, which can finish a phase or the run.
+                if (roundMenu == RoundMenu.NONE) {
+                    roundMenu = RoundMenu.PAUSE;
+                    gameView.showPauseMenu(this::resumeFromPauseMenu, this::quitToMenu);
+                }
             }
             return;
         }
@@ -501,7 +531,7 @@ public class GameController {
             return;
         }
 
-        if (pauseMenuOpen) {
+        if (roundMenu != RoundMenu.NONE) {
             return;
         }
 
@@ -537,22 +567,30 @@ public class GameController {
     }
 
     private void resumeFromPauseMenu() {
-        if (!pauseMenuOpen) {
+        if (roundMenu != RoundMenu.PAUSE) {
             return;
         }
-        pauseMenuOpen = false;
+        roundMenu = RoundMenu.NONE;
         gameView.hidePauseMenu();
         if (animation.getStatus() == Animation.Status.PAUSED) {
             animation.play();
         }
     }
 
+    private void newGameFromResult() {
+        if (roundMenu == RoundMenu.RESULT) {
+            reset();
+        }
+    }
+
     private void quitToMenu() {
-        if (!pauseMenuOpen) {
+        if (roundMenu != RoundMenu.PAUSE && roundMenu != RoundMenu.RESULT) {
             return;
         }
-        pauseMenuOpen = false;
-        gameView.hidePauseMenu();
+        if (roundMenu == RoundMenu.PAUSE) {
+            gameView.hidePauseMenu();
+        }
+        roundMenu = RoundMenu.LEAVING;
         animation.stop();
         finishRound();
         returnToMenu.run();
@@ -578,6 +616,7 @@ public class GameController {
         animation.stop();
         finishRound();
 
+        roundMenu = RoundMenu.NONE;
         obstacle.reset(); //Reset obstacles to default empty state before coins are spawned.
         snek = game.createSnake(obstacle);
         coin = new Coin(game.getWidth(), game.getHeight(), snek, obstacle);
@@ -585,6 +624,10 @@ public class GameController {
         key = KeyCode.LEFT;
         keyPressed = false;
         game.resetScore();
+        if (game.getMode() == GameMode.CLASSIC) {
+            classicElapsedNanos = 0;
+            gameView.updateClassicTimer(0);
+        }
         animation.setRate(game.getSpeed());
         roundStarted = false;
         scoreRecorded = false;
