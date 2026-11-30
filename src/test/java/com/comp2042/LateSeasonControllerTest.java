@@ -21,21 +21,47 @@ class LateSeasonControllerTest {
         onFxThread(() -> {
             Round round = new Round(Season.AUTUMN);
             try {
-                // Reserve every other cell so the first meteor is aimed at the stationary head.
                 Point head = round.snake.getHead();
-                for (int x = 0; x < round.game.getWidth(); x++) {
-                    for (int y = 0; y < round.game.getHeight(); y++) {
-                        Point cell = new Point(x, y);
-                        if (!head.equals(cell)) {
-                            round.obstacles.getObstacles().add(cell);
-                        }
-                    }
-                }
+                round.forceBarrageTarget(head);
                 MeteorChallenge meteor = round.game.getAutumn().getMeteors().getFirst();
                 round.press(KeyCode.LEFT);
                 round.advance(meteor.getRemainingSeconds() + meteor.getWarningSeconds());
 
                 assertTrue(round.snake.getDead());
+                assertTrue(round.scene.lookup("#roundEndMenu").isVisible());
+                assertEquals(List.of(0.0), round.scores);
+            } finally {
+                round.press(KeyCode.P);
+            }
+            return null;
+        });
+    }
+
+    @Test
+    void movingIntoAResidualMeteorCraterOpensTheRoundEndMenu() throws Exception {
+        onFxThread(() -> {
+            Round round = new Round(Season.AUTUMN);
+            try {
+                Point head = round.snake.getHead();
+                Point target = new Point(head.x - 1, head.y);
+                round.forceBarrageTarget(target);
+                AutumnChallenge autumn = round.game.getAutumn();
+                MeteorChallenge meteor = autumn.getMeteors().getFirst();
+                round.press(KeyCode.LEFT);
+                round.advance(meteor.getRemainingSeconds());
+                assertEquals(target, meteor.getTarget());
+
+                round.advance(meteor.getWarningSeconds() + MeteorChallenge.IMPACT_SECONDS);
+
+                assertFalse(round.snake.getDead());
+                assertEquals(MeteorChallenge.Phase.WAITING, meteor.getPhase());
+                assertTrue(autumn.getCraterCells().contains(target));
+                assertTrue(round.game.getReservedCells().contains(target));
+                round.obstacles.reset();
+                round.invoke("tick");
+
+                assertTrue(round.snake.getDead());
+                assertEquals(head, round.snake.getHead());
                 assertTrue(round.scene.lookup("#roundEndMenu").isVisible());
                 assertEquals(List.of(0.0), round.scores);
             } finally {
@@ -58,7 +84,8 @@ class LateSeasonControllerTest {
                 assertEquals(2, autumnBody.size());
                 Point autumnHead = round.snake.getHead();
                 // Keep the stationary test snake out of random barrage targets.
-                round.obstacles.getObstacles().add(round.snake.getHead());
+                round.obstacles.getObstacles().add(autumnHead);
+                round.obstacles.getObstacles().addAll(autumnBody);
                 round.game.addPoints(25);
                 round.press(KeyCode.LEFT);
                 round.advance(12);
@@ -66,6 +93,7 @@ class LateSeasonControllerTest {
                 round.advance(100);
 
                 assertEquals(18, round.game.getAutumn().getRemainingSeconds(), 1e-9);
+                assertFalse(round.game.getAutumn().getCraterCells().isEmpty());
                 assertEquals(Season.AUTUMN, round.game.getSeason());
                 round.press(KeyCode.LEFT);
                 round.advance(18);
@@ -81,6 +109,7 @@ class LateSeasonControllerTest {
                 assertFalse(winter.occupies(round.coin().getPos()));
                 assertTrue(round.game.getAutumn().getMeteors().stream().noneMatch(MeteorChallenge::isEnabled));
                 assertTrue(round.game.getAutumn().getLeaves().stream().noneMatch(MeteorChallenge::isEnabled));
+                assertTrue(round.game.getAutumn().getCraterCells().isEmpty());
                 assertTrue(round.obstacles.getObstacles().isEmpty());
                 assertEquals(25, round.game.getScorePoints());
                 assertTrue(round.scores.isEmpty());
@@ -244,6 +273,17 @@ class LateSeasonControllerTest {
         void advance(double seconds) throws ReflectiveOperationException {
             clock.addAndGet(Math.round(seconds * 1_000_000_000));
             invoke("updatePhaseClock");
+        }
+
+        void forceBarrageTarget(Point target) {
+            for (int x = 0; x < game.getWidth(); x++) {
+                for (int y = 0; y < game.getHeight(); y++) {
+                    Point cell = new Point(x, y);
+                    if (!target.equals(cell)) {
+                        obstacles.getObstacles().add(cell);
+                    }
+                }
+            }
         }
 
         void invoke(String name) throws ReflectiveOperationException {

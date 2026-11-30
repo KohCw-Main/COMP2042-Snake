@@ -63,6 +63,70 @@ class AutumnChallengeTest {
     }
 
     @Test
+    void eachMeteorCraterLastsTwoSecondsFromTheEndOfItsImpact() {
+        autumn.activate();
+        autumn.advance(1.9, obstacles, null);
+        Point firstTarget = autumn.getMeteors().getFirst().getTarget();
+        Point secondTarget = autumn.getMeteors().get(1).getTarget();
+        assertTrue(autumn.isDangerous(firstTarget));
+        assertTrue(autumn.getCraterCells().isEmpty());
+
+        autumn.advance(0.749, obstacles, null);
+        assertTrue(autumn.getCraterCells().isEmpty());
+        autumn.advance(0.001, obstacles, null);
+        assertEquals(List.of(firstTarget), autumn.getCraterCells());
+        assertTrue(autumn.isDangerous(firstTarget));
+
+        autumn.advance(1.999, obstacles, null);
+        List<Point> craters = autumn.getCraterCells();
+        assertTrue(craters.containsAll(List.of(firstTarget, secondTarget)));
+        for (var group : List.of(autumn.getMeteors(), autumn.getLeaves())) {
+            for (MeteorChallenge barrage : group) {
+                Point target = barrage.getTarget();
+                if (target != null) {
+                    assertFalse(craters.contains(target));
+                }
+            }
+        }
+
+        autumn.advance(0.001, obstacles, null);
+        assertFalse(autumn.getCraterCells().contains(firstTarget));
+        assertTrue(autumn.getCraterCells().contains(secondTarget));
+        assertFalse(autumn.isDangerous(firstTarget));
+        assertTrue(autumn.isDangerous(secondTarget));
+        assertEquals(firstTarget, autumn.getMeteors().getFirst().getTarget());
+    }
+
+    @Test
+    void leavesClearTheirTargetsWithoutLeavingCraters() {
+        autumn.activate();
+        autumn.advance(2.5, obstacles, null);
+        Point leafTarget = autumn.getLeaves().getFirst().getTarget();
+        assertTrue(autumn.isDangerous(leafTarget));
+
+        autumn.advance(0.75, obstacles, null);
+
+        assertFalse(autumn.getCraterCells().contains(leafTarget));
+        assertFalse(autumn.isDangerous(leafTarget));
+    }
+
+    @Test
+    void craterCellsAreDefensiveCopiesAndResetClearsThem() {
+        autumn.activate();
+        autumn.advance(2.65, obstacles, null);
+        Point copied = autumn.getCraterCells().getFirst();
+        Point crater = new Point(copied);
+
+        copied.translate(10, 10);
+        assertEquals(List.of(crater), autumn.getCraterCells());
+
+        autumn.reset();
+        autumn.activate();
+        assertTrue(autumn.getCraterCells().isEmpty());
+        assertFalse(autumn.isDangerous(crater));
+    }
+
+    @Test
     void reportsAnImpactEvenIfAnUpdateWouldHavePassedTheImpactAndPhaseEnd() {
         autumn.activate();
         Point head = new Point(0, 0);

@@ -174,13 +174,14 @@ public class Game {
         };
     }
 
-    /** Reserves future maze walls and occupied rival cells from pickup placement. */
+    /** Reserves seasonal hazards and occupied rival cells from pickup placement. */
     public List<Point> getReservedCells() {
         if (mode != GameMode.UNLIMITED) {
             return List.of();
         }
         return switch (season) {
             case SUMMER -> summer.getPendingCells();
+            case AUTUMN -> autumn.getCraterCells();
             case WINTER -> winter.getOccupiedCells();
             default -> List.of();
         };

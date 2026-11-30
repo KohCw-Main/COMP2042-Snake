@@ -2,7 +2,7 @@ package com.comp2042;
 
 /** Coin progress and the refreshable deadline for one Unlimited Spring phase. */
 public final class SpringChallenge {
-    public static final int COIN_GOAL = 10;
+    public static final int COIN_GOAL = 15;
     public static final double COIN_SECONDS = 5;
 
     private int coins;

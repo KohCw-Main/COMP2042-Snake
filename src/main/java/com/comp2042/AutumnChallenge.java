@@ -3,7 +3,9 @@ package com.comp2042;
 import java.awt.Point;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /** Staggered meteor and leaf barrages and the survival countdown for Unlimited Autumn. */
@@ -18,10 +20,13 @@ public final class AutumnChallenge {
     private static final int PAIRED_SLOT = SPAWN_SLOTS / 2;
     private static final double FIRST_METEOR_SECONDS = 1;
     private static final double FIRST_LEAF_SECONDS = 1.8;
+    private static final double CRATER_SECONDS = 2;
+    private static final double TIME_TOLERANCE = 1e-9;
 
     private final List<MeteorChallenge> meteors;
     private final List<MeteorChallenge> leaves;
     private final List<MeteorChallenge> barrages;
+    private final Map<Point, Double> craterExpirations = new LinkedHashMap<>();
     private boolean started;
     private double remainingSeconds = SURVIVAL_SECONDS;
 
@@ -81,20 +86,29 @@ public final class AutumnChallenge {
                     reservedTargets.add(target);
                 }
             }
+            elapsed -= step;
+            remainingSeconds = Math.max(0, remainingSeconds - step);
+            if (remainingSeconds <= TIME_TOLERANCE) {
+                remainingSeconds = 0;
+            }
+            double phaseSeconds = SURVIVAL_SECONDS - remainingSeconds;
+            craterExpirations.values().removeIf(expiration -> expiration <= phaseSeconds + TIME_TOLERANCE);
+            reservedTargets.addAll(craterExpirations.keySet());
+
             boolean hit = false;
             for (MeteorChallenge barrage : barrages) {
                 Point previousTarget = barrage.getTarget();
+                boolean wasImpact = barrage.getPhase() == MeteorChallenge.Phase.IMPACT;
                 hit |= barrage.advance(step, obstacles, reservedTargets, playerHead);
-                reservedTargets.remove(previousTarget);
                 Point target = barrage.getTarget();
                 if (target != null) {
                     reservedTargets.add(target);
+                } else if (wasImpact && meteors.contains(barrage)) {
+                    // The target remains reserved when an impact becomes a crater.
+                    craterExpirations.put(previousTarget, phaseSeconds + CRATER_SECONDS);
+                } else if (previousTarget != null) {
+                    reservedTargets.remove(previousTarget);
                 }
-            }
-            elapsed -= step;
-            remainingSeconds = Math.max(0, remainingSeconds - step);
-            if (remainingSeconds <= 1e-9) {
-                remainingSeconds = 0;
             }
             if (hit) {
                 return true;
@@ -104,7 +118,8 @@ public final class AutumnChallenge {
     }
 
     public boolean isDangerous(Point position) {
-        return isActive() && barrages.stream().anyMatch(barrage -> barrage.isDangerous(position));
+        return isActive() && (craterExpirations.containsKey(position)
+                || barrages.stream().anyMatch(barrage -> barrage.isDangerous(position)));
     }
 
     public boolean isActive() {
@@ -127,10 +142,16 @@ public final class AutumnChallenge {
         return leaves;
     }
 
+    /** Returns copies of the temporary walls left after meteor impacts. */
+    public List<Point> getCraterCells() {
+        return isActive() ? craterExpirations.keySet().stream().map(Point::new).toList() : List.of();
+    }
+
     /** Clears the schedules and prepares a fresh Autumn phase. */
     public void reset() {
         started = false;
         remainingSeconds = SURVIVAL_SECONDS;
+        craterExpirations.clear();
         for (MeteorChallenge meteor : meteors) {
             meteor.configure(false, METEOR_WAIT_SECONDS);
         }

@@ -32,6 +32,9 @@ public class GameView {
     private static final Image imageBody = new Image("resources/views/res/snakebody.png");
     private static final Image imageTurn = new Image("resources/views/res/snaketurnleft.png");
     private static final Image imageTail = new Image("resources/views/res/snaketail.png");
+    private static final Color CRATER_GROUND = Color.web("#49382f");
+    private static final Color CRATER_RIM = Color.web("#9a7b63");
+    private static final Color CRATER_HOLLOW = Color.web("#2a211e");
 
     private static final class SpringBackground {
         private static final Image IMAGE = new Image(
@@ -283,6 +286,12 @@ public class GameView {
         drawBackground();
         double cellSize = game.getMultiplier() * renderScale;
         drawSummerPreview(cellSize);
+        boolean autumn = game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.AUTUMN;
+        if (autumn) {
+            for (Point crater : game.getAutumn().getCraterCells()) {
+                drawCrater(crater, cellSize);
+            }
+        }
         Point coinPosition = displayedCoin.getPos();
         gc.drawImage(displayedCoin.getImage(), coinPosition.x * cellSize, coinPosition.y * cellSize,
                 cellSize - 3 * renderScale, cellSize - 3 * renderScale);
@@ -305,7 +314,7 @@ public class GameView {
                 gc.fillRect(point.x * cellSize, point.y * cellSize, cellSize, cellSize);
             }
         }
-        if (game.getMode() == GameMode.UNLIMITED && game.getSeason() == Season.AUTUMN) {
+        if (autumn) {
             for (MeteorChallenge meteor : game.getAutumn().getMeteors()) {
                 drawBarrage(meteor, false);
             }
@@ -315,6 +324,23 @@ public class GameView {
         } else {
             drawBarrage(game.getMeteors(), false);
         }
+    }
+
+    /** Marks the entire blocked cell so its edge stays apparent beneath an existing pickup. */
+    private void drawCrater(Point position, double cell) {
+        double x = position.x * cell;
+        double y = position.y * cell;
+        gc.setFill(CRATER_GROUND);
+        gc.fillRect(x, y, cell, cell);
+        gc.setFill(CRATER_RIM);
+        gc.fillPolygon(new double[]{x + .28 * cell, x + .68 * cell, x + .90 * cell, x + .90 * cell,
+                        x + .68 * cell, x + .30 * cell, x + .10 * cell, x + .10 * cell},
+                new double[]{y + .13 * cell, y + .13 * cell, y + .30 * cell, y + .62 * cell,
+                        y + .82 * cell, y + .82 * cell, y + .62 * cell, y + .32 * cell}, 8);
+        gc.fillRect(x + .16 * cell, y + .83 * cell, .10 * cell, .10 * cell);
+        gc.fillRect(x + .83 * cell, y + .74 * cell, .09 * cell, .09 * cell);
+        gc.setFill(CRATER_HOLLOW);
+        gc.fillOval(x + .24 * cell, y + .28 * cell, .52 * cell, .40 * cell);
     }
 
     private void drawBackground() {
