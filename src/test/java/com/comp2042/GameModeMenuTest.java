@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import org.junit.jupiter.api.Test;
@@ -136,7 +136,7 @@ class GameModeMenuTest {
     }
 
     @Test
-    void leaderboardReadsTheSavedTopTenAndBackReturnsToUnlimited() throws Exception {
+    void leaderboardShowsAllTenScoresAndReloadsThemOnReopening() throws Exception {
         LeaderboardStore store = new LeaderboardStore(directory.resolve("scores.csv"));
         for (int i = 1; i <= 12; i++) {
             store.recordScore(i * 100 + 0.5);
@@ -149,16 +149,35 @@ class GameModeMenuTest {
             click(menu, "leaderboard");
 
             assertEquals("Leaderboard", title(menu).getText());
-            VBox scores = (VBox) menu.lookup("#leaderboardScores");
-            assertNotNull(scores);
+            VBox scores = assertInstanceOf(VBox.class, menu.lookup("#leaderboardScores"));
             assertEquals(10, scores.getChildren().size());
-            assertTrue(text(scores.getChildren().getFirst()).contains("1200.5"));
-            assertTrue(text(scores.getChildren().getLast()).contains("300.5"));
+            assertEquals("1", scoreCells(scores.getChildren().getFirst()).getFirst().getText());
+            assertEquals("1200.5", scoreCells(scores.getChildren().getFirst()).get(1).getText());
+            assertEquals("300.5", scoreCells(scores.getChildren().getLast()).get(1).getText());
+            assertEquals("SF Pixelate", scoreCells(scores.getChildren().getLast()).get(1).getFont().getFamily());
+            assertTrue(menu.lookupAll(".scroll-pane").isEmpty());
+            VBox board = assertInstanceOf(VBox.class, scores.getParent());
+            assertNotNull(board.getBorder());
+            assertFalse(board.getBorder().getImages().isEmpty());
             assertTrue(controller.launches.isEmpty());
+
+            menu.resize(424, 380);
+            menu.layout();
+            for (Node child : menu.getChildren()) {
+                assertTrue(child.getBoundsInParent().getMinY() >= 0);
+                assertTrue(child.getBoundsInParent().getMaxY() <= menu.getHeight());
+            }
 
             click(menu, "back");
             assertEquals("Unlimited", title(menu).getText());
             assertButtons(menu, "New game", "Leaderboard", "Back");
+
+            store.recordScore(1900.75);
+            click(menu, "leaderboard");
+            VBox updatedScores = assertInstanceOf(VBox.class, menu.lookup("#leaderboardScores"));
+            assertEquals(10, updatedScores.getChildren().size());
+            assertEquals("1900.75", scoreCells(updatedScores.getChildren().getFirst()).get(1).getText());
+            assertEquals("400.5", scoreCells(updatedScores.getChildren().getLast()).get(1).getText());
             return null;
         });
     }
@@ -192,15 +211,9 @@ class GameModeMenuTest {
                 .filter(Button.class::isInstance).map(Button.class::cast).map(Button::getText).toList());
     }
 
-    private static String text(Node node) {
-        if (node instanceof Label label) {
-            return label.getText();
-        }
-        if (node instanceof Parent parent) {
-            return parent.getChildrenUnmodifiable().stream()
-                    .map(GameModeMenuTest::text).reduce("", (left, right) -> left + " " + right);
-        }
-        return "";
+    private static List<Label> scoreCells(Node row) {
+        return assertInstanceOf(GridPane.class, row).getChildren().stream()
+                .map(node -> assertInstanceOf(Label.class, node)).toList();
     }
 
     private static final class MenuProbe extends MainMenuController {

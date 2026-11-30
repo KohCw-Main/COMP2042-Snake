@@ -9,6 +9,14 @@
     -fx-background-color: White;
 }
 
+.jungle-menu {
+    -fx-background-color: #c0db94;
+    -fx-background-image: url("res/jungle-menu.png");
+    -fx-background-size: cover;
+    -fx-background-position: center;
+    -fx-background-repeat: no-repeat;
+}
+
 .button {
     -fx-font-family: "SF Pixelate";
     -fx-font-size: 18;
@@ -80,4 +88,27 @@
     -fx-border-color: #24342d;
     -fx-border-width: 2;
     -fx-border-radius: 4;
+}
+
+.leaderboard-board {
+    -fx-border-image-source: url("res/btn.png");
+    -fx-border-image-slice: 12 fill;
+    -fx-border-image-width: 12;
+    -fx-border-image-repeat: stretch;
+    -fx-padding: 2 12;
+}
+
+.leaderboard-board .label {
+    -fx-font-family: "SF Pixelate";
+    -fx-font-size: 14;
+    -fx-text-fill: #fbf8ed;
+}
+
+.leaderboard-board .leaderboard-date {
+    -fx-text-fill: #dedcd0;
+}
+
+.leaderboard-board .leaderboard-headings .label {
+    -fx-font-weight: bold;
+    -fx-text-fill: #f8db95;
 }

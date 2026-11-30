@@ -7,6 +7,8 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static com.comp2042.FxTestSupport.onFxThread;
 import static com.comp2042.SpringChallenge.COIN_GOAL;
@@ -17,17 +19,34 @@ class SpringViewTest {
     private record Round(Game game, Snake snake, GameView view, Scene scene) { }
 
     @Test
-    void unlimitedUsesTheSpringArtworkAndClassicKeepsItsPlainBoard() throws Exception {
+    void unlimitedUsesTheSpringArtwork() throws Exception {
         onFxThread(() -> {
             Round spring = round(GameMode.UNLIMITED);
-            Round classic = round(GameMode.CLASSIC);
             var springPixels = spring.view().gridCanvas.snapshot(null, null).getPixelReader();
-            var classicPixels = classic.view().gridCanvas.snapshot(null, null).getPixelReader();
 
             assertNotEquals(spring.game().getColor(), springPixels.getColor(200, 100));
             assertNotEquals(springPixels.getColor(200, 100), springPixels.getColor(15, 15),
                     "Spring should show pale border decoration around the clear center");
-            assertEquals(classic.game().getColor(), classicPixels.getColor(200, 100));
+            return null;
+        });
+    }
+
+    @ParameterizedTest
+    @CsvSource({"E,SPRING", "N,AUTUMN", "H,WINTER"})
+    void classicDifficultyUsesItsCorrespondingSeasonArtwork(char difficulty, Season artwork) throws Exception {
+        onFxThread(() -> {
+            Game unlimited = new Game(20, 20, true, 'N', GameMode.UNLIMITED);
+            for (int phase = 0; phase < artwork.ordinal(); phase++) {
+                unlimited.beginNextPhase();
+            }
+            assertEquals(artwork, unlimited.getSeason());
+            Round seasonal = round(unlimited);
+            Round classic = round(new Game(20, 20, true, difficulty, GameMode.CLASSIC));
+            var seasonalPixels = seasonal.view().gridCanvas.snapshot(null, null).getPixelReader();
+            var classicPixels = classic.view().gridCanvas.snapshot(null, null).getPixelReader();
+
+            assertEquals(seasonalPixels.getColor(200, 100), classicPixels.getColor(200, 100));
+            assertEquals(seasonalPixels.getColor(15, 15), classicPixels.getColor(15, 15));
             assertNull(classic.scene().getRoot().lookup("#phaseTimer"));
             return null;
         });
@@ -111,7 +130,10 @@ class SpringViewTest {
     }
 
     private Round round(GameMode mode) {
-        Game game = new Game(20, 20, true, 'N', mode);
+        return round(new Game(20, 20, true, 'N', mode));
+    }
+
+    private Round round(Game game) {
         Obstacle obstacles = new Obstacle(20, 20);
         Snake snake = game.createSnake(obstacles);
         Coin coin = new Coin(20, 20, snake, obstacles) {

@@ -348,10 +348,13 @@ public class GameView {
         double width = gridCanvas.getWidth();
         double height = gridCanvas.getHeight();
         gc.fillRect(0, 0, width, height);
-        if (game.getMode() != GameMode.UNLIMITED) {
-            return;
-        }
-        Image background = switch (game.getSeason()) {
+        Season artwork = game.getMode() == GameMode.UNLIMITED ? game.getSeason()
+                : switch (game.getDifficulty()) {
+                    case 'E' -> Season.SPRING;
+                    case 'H' -> Season.WINTER;
+                    default -> Season.AUTUMN;
+                };
+        Image background = switch (artwork) {
             case SPRING -> SpringBackground.IMAGE;
             case SUMMER -> SummerBackground.IMAGE;
             case AUTUMN -> AutumnBackground.IMAGE;

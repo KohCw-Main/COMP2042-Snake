@@ -11,9 +11,10 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.ColumnConstraints;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -49,6 +50,7 @@ public class MainMenuController {
     public VBox createMenu() {
         if (menu == null) {
             menu = new VBox(18);
+            menu.getStyleClass().add("jungle-menu");
             menu.setAlignment(Pos.CENTER);
             menu.setPadding(new Insets(20));
             menu.setPrefSize(550, 400);
@@ -106,39 +108,51 @@ public class MainMenuController {
     }
 
     private void showLeaderboard() {
-        VBox scores = new VBox(8);
+        VBox board = new VBox(5);
+        board.getStyleClass().add("leaderboard-board");
+        board.setAlignment(Pos.CENTER);
+        board.setMaxWidth(408);
+        board.setMinWidth(0);
+        board.setMinHeight(72);
+
+        VBox scores = new VBox(1);
         scores.setId("leaderboardScores");
-        scores.setAlignment(Pos.TOP_CENTER);
+        scores.setAlignment(Pos.CENTER);
         try {
             var entries = leaderboard.load();
             if (entries.isEmpty()) {
-                Label empty = scoreLabel("No scores yet");
+                Label empty = new Label("No scores yet");
                 empty.setId("leaderboardEmpty");
                 scores.getChildren().add(empty);
             } else {
+                GridPane headings = leaderboardRow("Rank", "Score", "Date");
+                headings.getStyleClass().add("leaderboard-headings");
+                board.getChildren().add(headings);
                 for (int i = 0; i < entries.size(); i++) {
                     var entry = entries.get(i);
-                    scores.getChildren().add(scoreLabel((i + 1) + ".   " + entry.scoreText()
-                            + "   " + SCORE_DATE.format(entry.playedAt())));
+                    scores.getChildren().add(leaderboardRow(Integer.toString(i + 1), entry.scoreText(),
+                            SCORE_DATE.format(entry.playedAt())));
                 }
             }
         } catch (IOException failure) {
-            scores.getChildren().add(scoreLabel("Scores unavailable"));
+            scores.getChildren().add(new Label("Scores unavailable"));
         }
-        ScrollPane scoreList = new ScrollPane(scores);
-        scoreList.setFitToWidth(true);
-        scoreList.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scoreList.setPrefSize(350, 180);
-        scoreList.setMinHeight(120);
-        scoreList.setMaxSize(350, 180);
-        showScreen("Leaderboard", scoreList,
+        board.getChildren().add(scores);
+        showScreen("Leaderboard", board,
                 MainMenuButton.create("back", "Back", this::showUnlimitedMenu));
     }
 
-    private Label scoreLabel(String text) {
-        Label label = new Label(text);
-        label.setStyle("-fx-font-family: Arial; -fx-font-size: 14px;");
-        return label;
+    private GridPane leaderboardRow(String rank, String score, String date) {
+        GridPane row = new GridPane();
+        for (int percent : new int[]{17, 31, 52}) {
+            ColumnConstraints column = new ColumnConstraints();
+            column.setPercentWidth(percent);
+            row.getColumnConstraints().add(column);
+        }
+        Label dateLabel = new Label(date);
+        dateLabel.getStyleClass().add("leaderboard-date");
+        row.addRow(0, new Label(rank), new Label(score), dateLabel);
+        return row;
     }
 
     private void showScreen(String heading, Node... content) {

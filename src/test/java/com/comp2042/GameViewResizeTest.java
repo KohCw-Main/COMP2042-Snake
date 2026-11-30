@@ -64,12 +64,18 @@ class GameViewResizeTest {
             round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
             resize(round, 1192, 880);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
+            for (int move = 0; move < 2; move++) {
+                round.snake().move('L');
+                round.snake().ateCoin(round.coin().getPos());
+            }
+            round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
+            var uncovered = round.view().gridCanvas.snapshot(null, null).getPixelReader();
 
             assertEquals(Color.BLACK, pixels.getPixelReader().getColor(140, 140));
-            assertNotEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 420));
-            assertEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 460),
+            assertNotEquals(uncovered.getColor(420, 420), pixels.getPixelReader().getColor(420, 420));
+            assertEquals(uncovered.getColor(420, 460), pixels.getPixelReader().getColor(420, 460),
                     "The head sprite must stay inside its scaled cell");
-            assertEquals(round.game().getColor(), pixels.getPixelReader().getColor(460, 460),
+            assertEquals(uncovered.getColor(460, 460), pixels.getPixelReader().getColor(460, 460),
                     "The tail sprite must stay inside its scaled cell");
             return null;
         });
@@ -90,12 +96,13 @@ class GameViewResizeTest {
             resize(round, 1192, 880);
             assertEquals(pausedHead, round.snake().getHead());
             assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
+            Color uncoveredCenter = round.view().gridCanvas.snapshot(null, null).getPixelReader().getColor(420, 420);
 
             press(controller, KeyCode.TAB);
             resize(round, 800, 440);
             resize(round, 1192, 880);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
-            assertNotEquals(round.game().getColor(), pixels.getPixelReader().getColor(420, 420),
+            assertNotEquals(uncoveredCenter, pixels.getPixelReader().getColor(420, 420),
                     "The restarted snake must be rendered at the center");
             assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
             assertEquals("Score: 0", round.view().scoreLabel.getText());
