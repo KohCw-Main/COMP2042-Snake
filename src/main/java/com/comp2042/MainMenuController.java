@@ -3,6 +3,7 @@ package com.comp2042;
 import java.io.IOException;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -11,10 +12,12 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.ColumnConstraints;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
@@ -32,6 +35,7 @@ public class MainMenuController {
     private boolean powerUpsEnabled = true;
     private GameMode mode = GameMode.CLASSIC;
     private VBox menu;
+    private ModeGuide guideOverlay;
     private Scene gameScene;
 
     public MainMenuController() {
@@ -49,7 +53,15 @@ public class MainMenuController {
 
     public VBox createMenu() {
         if (menu == null) {
-            menu = new VBox(18);
+            menu = new VBox(18) {
+                @Override
+                protected void layoutChildren() {
+                    super.layoutChildren();
+                    if (guideOverlay != null) {
+                        guideOverlay.resizeRelocate(0, 0, getWidth(), getHeight());
+                    }
+                }
+            };
             menu.getStyleClass().add("jungle-menu");
             menu.setAlignment(Pos.CENTER);
             menu.setPadding(new Insets(20));
@@ -86,7 +98,7 @@ public class MainMenuController {
 
     private void showClassicMenu() {
         mode = GameMode.CLASSIC;
-        showScreen("Classic",
+        showModeScreen("Classic",
                 MainMenuButton.create("easy", "Easy", () -> startClassic('E')),
                 MainMenuButton.create("normal", "Normal", () -> startClassic('N')),
                 MainMenuButton.create("hard", "Hard", () -> startClassic('H')),
@@ -101,7 +113,7 @@ public class MainMenuController {
 
     private void showUnlimitedMenu() {
         mode = GameMode.UNLIMITED;
-        showScreen("Unlimited",
+        showModeScreen("Unlimited",
                 MainMenuButton.create("newGame", "New game", this::handleStart),
                 MainMenuButton.create("leaderboard", "Leaderboard", this::showLeaderboard),
                 MainMenuButton.create("back", "Back", this::showModeSelection));
@@ -156,10 +168,50 @@ public class MainMenuController {
     }
 
     private void showScreen(String heading, Node... content) {
+        showScreen(title(heading), content);
+    }
+
+    private void showModeScreen(String heading, Node... content) {
+        GameMode guideMode = mode;
+        Button help = new Button("?");
+        help.setId("modeHelp");
+        help.getStyleClass().addAll("mode-help-button", "wood-frame");
+        help.setAccessibleText("Show " + heading + " guide");
+        help.setTooltip(new Tooltip(help.getAccessibleText()));
+        help.setOnAction(event -> showGuide(heading + " guide", guideMode, help));
+        HBox header = new HBox(10, title(heading), help);
+        header.setAlignment(Pos.CENTER);
+        showScreen(header, content);
+    }
+
+    private static Label title(String heading) {
         Label title = new Label(heading);
         title.setId("title");
-        menu.getChildren().setAll(title);
+        return title;
+    }
+
+    private void showScreen(Node heading, Node... content) {
+        guideOverlay = null;
+        menu.getChildren().setAll(heading);
         menu.getChildren().addAll(content);
+    }
+
+    private void showGuide(String heading, GameMode guideMode, Button help) {
+        if (guideOverlay != null) {
+            return;
+        }
+        List<Node> activeControls = menu.getChildren().stream().filter(node -> !node.isDisable()).toList();
+        guideOverlay = new ModeGuide(heading, guideMode, () -> {
+            menu.getChildren().remove(guideOverlay);
+            guideOverlay = null;
+            activeControls.forEach(node -> node.setDisable(false));
+            help.requestFocus();
+        });
+        activeControls.forEach(node -> node.setDisable(true));
+        guideOverlay.setManaged(false);
+        menu.getChildren().add(guideOverlay);
+        guideOverlay.resizeRelocate(0, 0, menu.getWidth(), menu.getHeight());
+        guideOverlay.focusClose();
     }
 
     Game createGame() {

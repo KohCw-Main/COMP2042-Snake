@@ -126,7 +126,7 @@ final class PowerUpPanel extends VBox {
         String text;
         String color = "#b7c9b8";
         if (!meteors.isEnabled()) {
-            text = game.getDifficulty() == 'H' ? "Meteors after silver" : "Meteors off";
+            text = game.getDifficulty() == 'H' ? "Fill the entire board\nto win!" : "Fill the entire board\nto win!";
         } else {
             switch (meteors.getPhase()) {
                 case WARNING -> {
@@ -155,7 +155,8 @@ final class PowerUpPanel extends VBox {
         } else if (!spring.isActive()) {
             meteorStatus.setText("Collect a coin\nto begin");
         } else {
-            meteorStatus.setText("Next coin: " + timerText(spring.getRemainingSeconds()));
+           meteorStatus.setText("Collect coins before\n the timer ends\n\n"
+        + "Countdown: " + timerText(spring.getRemainingSeconds()));
             if (spring.getRemainingSeconds() <= 3) {
                 color = "#ff9477";
             }
@@ -170,14 +171,14 @@ final class PowerUpPanel extends VBox {
         } else if (summer.isPreviewing()) {
             meteorStatus.setText("Obstacles in\n" + timerText(summer.getPreviewSeconds()));
         } else {
-            meteorStatus.setText("Dodge the blocks");
+            meteorStatus.setText("Navigate through\nthe maze");
         }
         setHazardStatusColor("#b7c9b8");
     }
 
     private void updateAutumnStatus() {
         meteorStatus.setText("Survive: " + timerText(game.getAutumn().getRemainingSeconds())
-                + "\nDodge impacts\nand craters");
+                + "\n\nSkyfall");
         setHazardStatusColor("#b7c9b8");
     }
 

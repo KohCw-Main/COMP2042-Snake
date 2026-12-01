@@ -1,0 +1,11 @@
+Use the arrow keys to start and steer. Press Esc to pause, then choose Resume or Quit. Press F11 to toggle full screen. Collect coins for points and avoid collisions.
+
+Spring. Collect 15 coins. Your first coin starts a five-second countdown. Each coin refreshes it. If time runs out, the run ends.
+
+Summer. Make 200 successful moves. Watch the maze preview and leave marked squares before the walls appear.
+
+Autumn. Survive 30 seconds of falling meteors and leaves. Avoid marked landing squares. Meteors leave craters that block movement for two seconds after impact.
+
+Winter. Race the rival for the same coin. Get five coins ahead to advance. Fall two coins behind and the run ends. Your coins are worth double points in Winter. Avoid contact with the rival.
+
+After Winter, return to Spring with your score. Your top scores are saved to the Unlimited leaderboard. Choose New game on the result screen to start again.
