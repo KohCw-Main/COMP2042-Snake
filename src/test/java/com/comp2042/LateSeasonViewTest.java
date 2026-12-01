@@ -115,7 +115,7 @@ class LateSeasonViewTest {
         Snake snake = game.createSnake(obstacles);
         Coin coin = new Coin(20, 20, snake, obstacles);
         GameView view = new GameView(game);
-        Scene scene = new Scene(new StackPane(), 596, 440);
+        Scene scene = new Scene(new StackPane(), GameView.preferredWidth(game), GameView.preferredHeight(game));
         view.makeScene(scene, snake, coin);
         return new Round(game, snake, coin, obstacles, view, scene);
     }

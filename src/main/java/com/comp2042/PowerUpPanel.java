@@ -40,7 +40,7 @@ final class PowerUpPanel extends VBox {
         setId("powerUpPanel");
         setSpacing(14);
         setPadding(new Insets(14));
-        setStyle("-fx-background-color: #24342d; -fx-border-color: #637b63; -fx-border-width: 3;");
+        setStyle("-fx-background-color: #24342d;");
         Label title = label("POWER-UPS", 17);
         shieldRow = row("Shield", shieldIcon, shieldStatus,
                 "Absorbs one collision, then pauses so you can turn.");

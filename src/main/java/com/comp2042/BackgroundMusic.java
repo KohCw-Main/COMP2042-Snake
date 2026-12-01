@@ -14,15 +14,16 @@ import javafx.util.Duration;
 public final class BackgroundMusic implements AutoCloseable {
     private static final System.Logger LOGGER = System.getLogger(BackgroundMusic.class.getName());
     private static final Duration CROSSFADE_DURATION = Duration.millis(600);
+    private static final double Setvolume = 1;
 
     private enum Track {
-        MENU("/resources/audio/menu.mp3", 1),
-        CLASSIC_PHASE_ONE("/resources/audio/classic-phase1.mp3", 0.25),
-        CLASSIC_EASY_PHASE_TWO("/resources/audio/classic-easy-phase2.mp3", 0.25),
-        CLASSIC_NORMAL_PHASE_TWO("/resources/audio/classic-normal-phase2.mp3", 0.25),
-        CLASSIC_HARD_PHASE_TWO("/resources/audio/classic-hard-phase2.mp3", 0.25),
+        MENU("/resources/audio/menu.mp3", Setvolume),
+        CLASSIC_PHASE_ONE("/resources/audio/classic-phase1.mp3", Setvolume),
+        CLASSIC_EASY_PHASE_TWO("/resources/audio/classic-easy-phase2.mp3", Setvolume),
+        CLASSIC_NORMAL_PHASE_TWO("/resources/audio/classic-normal-phase2.mp3", Setvolume),
+        CLASSIC_HARD_PHASE_TWO("/resources/audio/classic-hard-phase2.mp3", Setvolume),
         SPRING_SUMMER("/resources/audio/spring-summer.mp3", 0.25),
-        AUTUMN_WINTER("/resources/audio/autumn-winter.mp3", 0.4);
+        AUTUMN_WINTER("/resources/audio/autumn-winter.mp3", 0.6);
 
         final String resource;
         final double volume;

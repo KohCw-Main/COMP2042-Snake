@@ -4,6 +4,7 @@ import java.awt.Point;
 
 import javafx.animation.Animation;
 import javafx.animation.Timeline;
+import javafx.geometry.Bounds;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -28,7 +29,8 @@ class GameViewResizeTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"800,440,400,400", "596,880,400,400", "1192,880,800,800", "560,400,363.6363636,363.6363636", "596,440,400,400"})
+    @CsvSource({"800,482,400,400", "656,880,400,400", "1312,964,800,800",
+            "560,400,331.9502075,331.9502075", "656,482,400,400"})
     void fitsAndCentersTheBoardAndScore(double width, double height,
                                        double boardWidth, double boardHeight) throws Exception {
         onFxThread(() -> {
@@ -47,9 +49,9 @@ class GameViewResizeTest {
     void preservesRectangularBoards() throws Exception {
         onFxThread(() -> {
             Round round = newRound(30, 20);
-            resize(round, 1592, 880);
+            resize(round, 1712, 964);
 
-            assertLayout(round, 1592, 880, 1200, 800);
+            assertLayout(round, 1712, 964, 1200, 800);
             assertEquals(30, round.game().getWidth());
             assertEquals(20, round.game().getHeight());
             return null;
@@ -62,7 +64,7 @@ class GameViewResizeTest {
             Round round = newRound(20, 20);
             round.obstacles().getObstacles().add(new Point(3, 3));
             round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
-            resize(round, 1192, 880);
+            resize(round, 1312, 964);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
             for (int move = 0; move < 2; move++) {
                 round.snake().move('L');
@@ -93,14 +95,14 @@ class GameViewResizeTest {
             }
             round.view().drawGrid(round.coin(), round.snake(), round.obstacles(), round.view().gc, false, 0);
             Point pausedHead = round.snake().getHead();
-            resize(round, 1192, 880);
+            resize(round, 1312, 964);
             assertEquals(pausedHead, round.snake().getHead());
             assertEquals(Animation.Status.STOPPED, timer(controller).getStatus());
             Color uncoveredCenter = round.view().gridCanvas.snapshot(null, null).getPixelReader().getColor(420, 420);
 
             press(controller, KeyCode.TAB);
-            resize(round, 800, 440);
-            resize(round, 1192, 880);
+            resize(round, 800, 482);
+            resize(round, 1312, 964);
             WritableImage pixels = round.view().gridCanvas.snapshot(null, null);
             assertNotEquals(uncoveredCenter, pixels.getPixelReader().getColor(420, 420),
                     "The restarted snake must be rendered at the center");
@@ -184,7 +186,7 @@ class GameViewResizeTest {
             }
         };
         GameView view = new GameView(game);
-        Scene scene = new Scene(new StackPane(), width * 20 + GameView.PANEL_GAP + GameView.PANEL_WIDTH, height * 20 + GameView.SCORE_HEIGHT);
+        Scene scene = new Scene(new StackPane(), GameView.preferredWidth(game), GameView.preferredHeight(game));
         view.makeScene(scene, snake, coin);
         return new Round(game, snake, coin, obstacles, view, scene);
     }
@@ -203,24 +205,55 @@ class GameViewResizeTest {
         assertEquals(boardWidth, view.gridCanvas.getWidth(), 0.01);
         assertEquals(boardHeight, view.gridCanvas.getHeight(), 0.01);
         double scale = boardWidth / (round.game().getWidth() * round.game().getMultiplier());
+        double frameWidth = GameView.FRAME_WIDTH * scale;
+        double viewportPadding = GameView.VIEWPORT_PADDING * scale;
         double panelWidth = GameView.PANEL_WIDTH * scale;
         double panelGap = GameView.PANEL_GAP * scale;
-        double totalWidth = boardWidth + panelGap + panelWidth;
-        assertEquals((width - totalWidth) / 2, view.gridCanvas.getLayoutX(), 0.01);
-        var panel = round.scene().getRoot().lookup("#powerUpPanel");
-        assertNotNull(panel);
-        assertEquals(view.gridCanvas.getLayoutX() + boardWidth + panelGap,
-                panel.getBoundsInParent().getMinX(), 0.01);
-        assertEquals(panelWidth, panel.getBoundsInParent().getWidth(), 0.01);
-        assertTrue(panel.getBoundsInParent().getMaxX() <= width + 0.01);
-        double totalHeight = boardHeight + view.scoreLabel.getHeight();
-        assertEquals((height - totalHeight) / 2, view.gridCanvas.getLayoutY(), 0.01);
+        double totalWidth = GameView.preferredWidth(round.game()) * scale;
+        double totalHeight = GameView.preferredHeight(round.game()) * scale;
+        double contentHeight = boardHeight + view.scoreLabel.getHeight();
+        Pane root = (Pane) round.scene().getRoot();
+        var backgrounds = root.getBackground().getImages();
+        assertTrue(root.getStyleClass().contains("jungle-game"));
+        assertTrue(backgrounds.stream().anyMatch(background -> background.getSize().isCover()
+                && background.getImage().getUrl().endsWith("/jungle-menu.png")));
+
+        Bounds canvas = view.gridCanvas.getBoundsInParent();
+        assertEquals((width - totalWidth) / 2 + viewportPadding + frameWidth, canvas.getMinX(), 0.01);
+        assertEquals((height - totalHeight) / 2 + viewportPadding + frameWidth, canvas.getMinY(), 0.01);
+        Bounds panel = root.lookup("#powerUpPanel").getBoundsInParent();
+        assertEquals(canvas.getMaxX() + panelGap + 2 * frameWidth, panel.getMinX(), 0.01);
+        assertEquals(canvas.getMinY(), panel.getMinY(), 0.01);
+        assertEquals(panelWidth, panel.getWidth(), 0.01);
+        assertEquals(contentHeight, panel.getHeight(), 0.01);
+
+        Bounds boardFrame = root.lookup("#boardFrame").getBoundsInParent();
+        Bounds panelFrame = root.lookup("#powerUpFrame").getBoundsInParent();
+        assertFrame(boardFrame, canvas.getMinX(), canvas.getMinY(), boardWidth, contentHeight,
+                frameWidth, viewportPadding, width, height);
+        assertFrame(panelFrame, panel.getMinX(), panel.getMinY(), panelWidth, contentHeight,
+                frameWidth, viewportPadding, width, height);
+        assertEquals(panelGap, panelFrame.getMinX() - boardFrame.getMaxX(), 0.01);
+
         assertEquals(view.gridCanvas.getLayoutY() + boardHeight, view.scoreLabel.getLayoutY(), 0.01);
         assertTrue(view.scoreLabel.getLayoutY() + view.scoreLabel.getHeight() <= height + 0.01);
         Label timer = assertInstanceOf(Label.class, round.scene().lookup("#classicTimer"));
         assertEquals(view.scoreLabel.getLayoutY(), timer.getLayoutY(), 0.01);
         assertTrue(timer.getLayoutX() + 0.01 >= view.scoreLabel.getLayoutX() + view.scoreLabel.getWidth());
         assertTrue(timer.getLayoutX() + timer.getWidth() <= view.gridCanvas.getLayoutX() + boardWidth + 0.01);
+    }
+
+    private void assertFrame(Bounds frame, double contentX, double contentY,
+                             double contentWidth, double contentHeight, double frameWidth,
+                             double viewportPadding, double viewportWidth, double viewportHeight) {
+        assertEquals(contentX - frameWidth, frame.getMinX(), 0.01);
+        assertEquals(contentY - frameWidth, frame.getMinY(), 0.01);
+        assertEquals(contentWidth + 2 * frameWidth, frame.getWidth(), 0.01);
+        assertEquals(contentHeight + 2 * frameWidth, frame.getHeight(), 0.01);
+        assertTrue(frame.getMinX() >= viewportPadding - .01);
+        assertTrue(frame.getMinY() >= viewportPadding - .01);
+        assertTrue(frame.getMaxX() <= viewportWidth - viewportPadding + .01);
+        assertTrue(frame.getMaxY() <= viewportHeight - viewportPadding + .01);
     }
 
     private void assertResultOverlay(Round round, Label title, String message, String detailText) {
