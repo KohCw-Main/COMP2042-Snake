@@ -132,7 +132,8 @@ class SummerViewTest {
             enterSummer(round);
             for (double scale : new double[]{1, 2}) {
                 Pane root = (Pane) round.scene().getRoot();
-                root.resize(596 * scale, 440 * scale);
+                root.resize(GameView.preferredWidth(round.game()) * scale,
+                        GameView.preferredHeight(round.game()) * scale);
                 redraw(round);
                 assertEquals(400 * scale, round.view().gridCanvas.getWidth(), .01);
                 assertEquals(400 * scale, round.view().gridCanvas.getHeight(), .01);
@@ -154,7 +155,7 @@ class SummerViewTest {
             @Override public Point getPos() { return new Point(2, 2); }
         };
         GameView view = new GameView(game);
-        Scene scene = new Scene(new StackPane(), 596, 440);
+        Scene scene = new Scene(new StackPane(), GameView.preferredWidth(game), GameView.preferredHeight(game));
         view.makeScene(scene, snake, coin);
         Round round = new Round(game, snake, coin, obstacles, view, scene);
         redraw(round);

@@ -109,7 +109,7 @@ public class MainMenuController {
 
     private void showLeaderboard() {
         VBox board = new VBox(5);
-        board.getStyleClass().add("leaderboard-board");
+        board.getStyleClass().addAll("leaderboard-board", "wood-frame");
         board.setAlignment(Pos.CENTER);
         board.setMaxWidth(408);
         board.setMinWidth(0);
@@ -193,9 +193,7 @@ public class MainMenuController {
                 () -> returnToModeMenu(game.getMode()));
 
         StackPane gamePane = new StackPane();
-        gameScene = new Scene(gamePane, game.getWidth() * game.getMultiplier()
-                + GameView.PANEL_GAP + GameView.PANEL_WIDTH,
-                game.getHeight() * game.getMultiplier() + GameView.SCORE_HEIGHT);
+        gameScene = new Scene(gamePane, GameView.preferredWidth(game), GameView.preferredHeight(game));
         gameScene.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == KeyCode.ESCAPE) {
                 controller.handle(event);

@@ -28,6 +28,8 @@ public class GameView {
     public static final double SCORE_HEIGHT = 40;
     public static final double PANEL_WIDTH = 180;
     public static final double PANEL_GAP = 16;
+    static final double FRAME_WIDTH = 9;
+    static final double VIEWPORT_PADDING = 12;
     private static final Image imageHead = new Image("resources/views/res/snakehead.png");
     private static final Image imageBody = new Image("resources/views/res/snakebody.png");
     private static final Image imageTurn = new Image("resources/views/res/snaketurnleft.png");
@@ -98,6 +100,8 @@ public class GameView {
     private Snake displayedSnake;
     private Obstacle displayedObstacle;
     private PowerUpPickup displayedPickup;
+    private Region boardFrame;
+    private Region powerUpFrame;
     private PowerUpPanel powerUpPanel;
     private StackPane pauseMenu;
     private StackPane roundEndMenu;
@@ -107,6 +111,15 @@ public class GameView {
     public GameView(Game game) {
         this.game = game;
         turnArray = new int[game.getWidth()][game.getHeight()];
+    }
+
+    static double preferredWidth(Game game) {
+        return game.getWidth() * game.getMultiplier() + PANEL_GAP + PANEL_WIDTH
+                + 4 * FRAME_WIDTH + 2 * VIEWPORT_PADDING;
+    }
+
+    static double preferredHeight(Game game) {
+        return game.getHeight() * game.getMultiplier() + SCORE_HEIGHT + 2 * (FRAME_WIDTH + VIEWPORT_PADDING);
     }
 
     public void makeScene(Scene scene, Snake snek, Coin coin) {
@@ -128,6 +141,8 @@ public class GameView {
         gameWonLabel.setVisible(false);
         scoreLabel = new Label("Score: " + game.getScoreText());
         scoreLabel.setId("scoreLabel");
+        boardFrame = createFrame("boardFrame");
+        powerUpFrame = createFrame("powerUpFrame");
         powerUpPanel = new PowerUpPanel(game);
         pauseMenu = createMenuOverlay("pauseMenu");
         roundEndMenu = createMenuOverlay("roundEndMenu");
@@ -138,12 +153,12 @@ public class GameView {
                 layoutBoard(getWidth(), getHeight());
             }
         };
-        viewport.setPrefSize(game.getWidth() * game.getMultiplier() + PANEL_GAP + PANEL_WIDTH,
-                game.getHeight() * game.getMultiplier() + SCORE_HEIGHT);
+        viewport.setPrefSize(preferredWidth(game), preferredHeight(game));
         viewport.setMinSize(0, 0);
+        viewport.getStyleClass().add("jungle-game");
         viewport.getStylesheets().add(
                 Main.class.getResource("/resources/views/styling.css").toExternalForm());
-        viewport.getChildren().addAll(gridCanvas, scoreLabel, powerUpPanel);
+        viewport.getChildren().addAll(boardFrame, powerUpFrame, gridCanvas, scoreLabel, powerUpPanel);
         if (game.getMode() == GameMode.CLASSIC) {
             classicTimer = new Label("Time: " + formatTime(classicElapsedSeconds));
             classicTimer.setId("classicTimer");
@@ -157,6 +172,14 @@ public class GameView {
         scoreLabel.setAlignment(Pos.CENTER);
         scene.setRoot(viewport);
         layoutBoard(scene.getWidth(), scene.getHeight());
+    }
+
+    private static Region createFrame(String id) {
+        Region frame = new Region();
+        frame.setId(id);
+        frame.getStyleClass().add("wood-frame");
+        frame.setMouseTransparent(true);
+        return frame;
     }
 
     private void layoutBoard(double width, double height) {
@@ -173,13 +196,24 @@ public class GameView {
         // Calculates board's original pixel width and height, reserves space for score and stores the aspect ratio.
         double logicalWidth = game.getWidth() * game.getMultiplier();
         double logicalHeight = game.getHeight() * game.getMultiplier();
-        renderScale = Math.min(width / (logicalWidth + PANEL_GAP + PANEL_WIDTH),
-                height / (logicalHeight + SCORE_HEIGHT));
+        double preferredWidth = preferredWidth(game);
+        double preferredHeight = preferredHeight(game);
+        renderScale = Math.min(width / preferredWidth, height / preferredHeight);
         double boardWidth = logicalWidth * renderScale;
         double boardHeight = logicalHeight * renderScale;
         double scoreHeight = SCORE_HEIGHT * renderScale;
-        double left = (width - (logicalWidth + PANEL_GAP + PANEL_WIDTH) * renderScale) / 2;
-        double top = (height - boardHeight - scoreHeight) / 2;
+        double frameWidth = FRAME_WIDTH * renderScale;
+        double padding = VIEWPORT_PADDING * renderScale;
+        double frameLeft = (width - preferredWidth * renderScale) / 2 + padding;
+        double frameTop = (height - preferredHeight * renderScale) / 2 + padding;
+        double left = frameLeft + frameWidth;
+        double top = frameTop + frameWidth;
+        double panelLeft = left + boardWidth + (PANEL_GAP + 2 * FRAME_WIDTH) * renderScale;
+
+        double contentHeight = logicalHeight + SCORE_HEIGHT;
+        double frameHeight = contentHeight + 2 * FRAME_WIDTH;
+        layoutFrame(boardFrame, frameLeft, frameTop, logicalWidth + 2 * FRAME_WIDTH, frameHeight);
+        layoutFrame(powerUpFrame, panelLeft - frameWidth, frameTop, PANEL_WIDTH + 2 * FRAME_WIDTH, frameHeight);
 
         // When enlarged or minimized, redraw the game board and reposition it.
         gridCanvas.setWidth(boardWidth);
@@ -193,14 +227,19 @@ public class GameView {
             classicTimer.setStyle(scoreLabel.getStyle());
             classicTimer.resizeRelocate(left + scoreWidth, footerTop, scoreWidth, scoreHeight);
         }
-        powerUpPanel.resize(PANEL_WIDTH, logicalHeight + SCORE_HEIGHT);
+        powerUpPanel.resize(PANEL_WIDTH, contentHeight);
         powerUpPanel.getTransforms().setAll(new Scale(renderScale, renderScale));
-        powerUpPanel.setLayoutX(left + boardWidth + PANEL_GAP * renderScale);
+        powerUpPanel.setLayoutX(panelLeft);
         powerUpPanel.setLayoutY(top);
         powerUpPanel.layout();
         pauseMenu.resizeRelocate(0, 0, width, height);
         roundEndMenu.resizeRelocate(0, 0, width, height);
         renderBoard();
+    }
+
+    private void layoutFrame(Region frame, double left, double top, double width, double height) {
+        frame.resizeRelocate(left, top, width, height);
+        frame.getTransforms().setAll(new Scale(renderScale, renderScale));
     }
 
     private static StackPane createMenuOverlay(String id) {

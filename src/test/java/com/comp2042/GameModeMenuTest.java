@@ -157,8 +157,9 @@ class GameModeMenuTest {
             assertEquals("SF Pixelate", scoreCells(scores.getChildren().getLast()).get(1).getFont().getFamily());
             assertTrue(menu.lookupAll(".scroll-pane").isEmpty());
             VBox board = assertInstanceOf(VBox.class, scores.getParent());
-            assertNotNull(board.getBorder());
-            assertFalse(board.getBorder().getImages().isEmpty());
+            assertTrue(board.getStyleClass().contains("wood-frame"));
+            assertFalse(board.getBackground().getFills().isEmpty());
+            assertEquals(9, board.getBorder().getImages().getFirst().getInsets().getTop());
             assertTrue(controller.launches.isEmpty());
 
             menu.resize(424, 380);

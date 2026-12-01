@@ -9,12 +9,23 @@
     -fx-background-color: White;
 }
 
-.jungle-menu {
+.jungle-menu, .jungle-game {
     -fx-background-color: #c0db94;
     -fx-background-image: url("res/jungle-menu.png");
     -fx-background-size: cover;
     -fx-background-position: center;
     -fx-background-repeat: no-repeat;
+}
+
+.wood-frame {
+    -fx-background-color: #3e291d,
+        linear-gradient(from 0% 0% to 0% 20%, repeat,
+            #714830 0%, #a67447 17%, #ba8d56 29%, #925e37 45%,
+            #775032 64%, #a17042 75%, #714830 100%),
+        #67442d,
+        linear-gradient(to bottom, #f6e4be, #dfbb87);
+    -fx-background-insets: 0, 1, 6, 7;
+    -fx-background-radius: 6, 5, 2, 1;
 }
 
 .button {
@@ -94,8 +105,9 @@
     -fx-border-image-source: url("res/btn.png");
     -fx-border-image-slice: 12 fill;
     -fx-border-image-width: 12;
+    -fx-border-image-insets: 9;
     -fx-border-image-repeat: stretch;
-    -fx-padding: 2 12;
+    -fx-padding: 11 21;
 }
 
 .leaderboard-board .label {

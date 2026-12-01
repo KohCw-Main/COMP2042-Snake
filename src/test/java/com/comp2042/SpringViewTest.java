@@ -113,7 +113,8 @@ class SpringViewTest {
             Round round = round(GameMode.UNLIMITED);
             Pane root = (Pane) round.scene().getRoot();
             for (double scale : new double[]{1, 2}) {
-                root.resize(596 * scale, 440 * scale);
+                root.resize(GameView.preferredWidth(round.game()) * scale,
+                        GameView.preferredHeight(round.game()) * scale);
                 root.applyCss();
                 root.layout();
                 assertEquals(400 * scale, round.view().gridCanvas.getWidth(), .01);
@@ -140,7 +141,7 @@ class SpringViewTest {
             @Override public Point getPos() { return new Point(2, 2); }
         };
         GameView view = new GameView(game);
-        Scene scene = new Scene(new StackPane(), 596, 440);
+        Scene scene = new Scene(new StackPane(), GameView.preferredWidth(game), GameView.preferredHeight(game));
         view.makeScene(scene, snake, coin);
         view.drawGrid(coin, snake, obstacles, view.gc, false, 0);
         return new Round(game, snake, view, scene);
