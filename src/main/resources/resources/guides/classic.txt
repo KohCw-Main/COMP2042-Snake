@@ -1,0 +1,9 @@
+Use the arrow keys to start and steer. Press Esc to pause, then choose Resume or Quit. Press F11 to toggle full screen.
+
+Collect coins to grow and earn points. Fill every playable cell with your snake to win. Avoid your own body, walls, and hazards. A Shield absorbs one hit when power-ups are enabled.
+
+On Easy, the snake wraps around the edges. Phase two begins at 150 points.
+
+On Normal and Hard, a silver coin appears when you reach 150 points. Collect it to enter phase two. Normal adds 10 wall blocks. Hard adds 14 wall blocks and falling meteors. Move off marked squares before the meteors land.
+
+The timer counts active play. After the round ends, choose New game to try again or Quit to return to the difficulty menu.

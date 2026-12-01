@@ -63,6 +63,28 @@
     -fx-effect: dropshadow(gaussian, #f7dcaa, 8, 0.65, 0, 0);
 }
 
+.button.mode-help-button {
+    -fx-background-image: none;
+    -fx-text-fill: #352317;
+    -fx-font-size: 20;
+    -fx-min-width: 40;
+    -fx-pref-width: 40;
+    -fx-max-width: 40;
+    -fx-min-height: 40;
+    -fx-pref-height: 40;
+    -fx-max-height: 40;
+    -fx-padding: 0;
+    -fx-cursor: hand;
+}
+
+.mode-help-button:hover, .mode-help-button:focused {
+    -fx-effect: dropshadow(gaussian, #f7dcaa, 8, 0.65, 0, 0);
+}
+
+.mode-help-button:pressed {
+    -fx-text-fill: #774627;
+}
+
 .label {
     -fx-font-family: "SF Pixelate";
     -fx-font-size: 35;
@@ -117,4 +139,44 @@
 .leaderboard-board .leaderboard-headings .label {
     -fx-font-weight: bold;
     -fx-text-fill: #f8db95;
+}
+
+#modeGuideCard {
+    -fx-padding: 16 18;
+    -fx-spacing: 10;
+}
+
+#modeGuideHeading {
+    -fx-font-size: 32;
+}
+
+#modeGuideText {
+    -fx-padding: 8 10;
+    -fx-font-family: "SF Pixelate";
+    -fx-font-size: 15;
+    -fx-text-fill: #302319;
+}
+
+.mode-guide-scroll {
+    -fx-background-color: #fbf3de;
+    -fx-border-color: #936339;
+    -fx-border-width: 1;
+}
+
+.mode-guide-scroll:focused {
+    -fx-border-color: #3e291d;
+}
+
+.mode-guide-scroll > .viewport {
+    -fx-background-color: #fbf3de;
+}
+
+.mode-guide-scroll .scroll-bar:vertical {
+    -fx-background-color: #f1dfb8;
+}
+
+.mode-guide-scroll .scroll-bar:vertical .thumb {
+    -fx-background-color: #986d42;
+    -fx-background-insets: 2;
+    -fx-background-radius: 4;
 }

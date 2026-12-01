@@ -4,15 +4,22 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
+import javafx.event.Event;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.scene.text.Font;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import static com.comp2042.FxTestSupport.onFxThread;
 import static org.junit.jupiter.api.Assertions.*;
@@ -102,6 +109,78 @@ class GameModeMenuTest {
 
             click(menu, "back");
             assertButtons(menu, "Classic mode", "Unlimited mode", "Back");
+            return null;
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(GameMode.class)
+    void helpOpensTheModeGuideAndBothCloseActionsRestoreTheSubmenu(GameMode mode) throws Exception {
+        onFxThread(() -> {
+            MenuProbe controller = controller();
+            VBox menu = menu(controller);
+            boolean classic = mode == GameMode.CLASSIC;
+            String modeTitle = classic ? "Classic" : "Unlimited";
+            String startId = classic ? "easy" : "newGame";
+            List<String> actionIds = classic ? List.of("easy", "normal", "hard", "back")
+                    : List.of("newGame", "leaderboard", "back");
+            assertNull(menu.lookup("#modeHelp"));
+            click(menu, "play");
+            assertNull(menu.lookup("#modeHelp"));
+            click(menu, classic ? "classicMode" : "unlimitedMode");
+
+            Label heading = title(menu);
+            assertEquals(modeTitle, heading.getText());
+            Button help = assertInstanceOf(Button.class, menu.lookup("#modeHelp"));
+            HBox headingRow = assertInstanceOf(HBox.class, heading.getParent());
+            assertSame(headingRow, help.getParent());
+            assertNull(menu.lookup("#modeGuide"));
+            List<Button> actions = actionIds.stream()
+                    .map(id -> assertInstanceOf(Button.class, menu.lookup("#" + id))).toList();
+
+            click(menu, "modeHelp");
+
+            Region guide = assertInstanceOf(Region.class, menu.lookup("#modeGuide"));
+            assertTrue(guide.isVisible());
+            Node card = guide.lookup("#modeGuideCard");
+            assertNotNull(card);
+            Label rules = assertInstanceOf(Label.class, menu.lookup("#modeGuideText"));
+            List<String> ruleDetails = classic ? List.of("wraps around the edges", "150 points", "falling meteors")
+                    : List.of("five-second countdown", "200 successful moves", "30 seconds", "five coins ahead");
+            for (String detail : ruleDetails) {
+                assertTrue(rules.getText().contains(detail), "Expected guide detail: " + detail);
+            }
+            menu.resize(424, 380);
+            menu.layout();
+            guide.layout();
+            assertEquals(menu.getWidth(), guide.getWidth(), .01);
+            assertEquals(menu.getHeight(), guide.getHeight(), .01);
+            var cardBounds = card.localToParent(card.getLayoutBounds());
+            assertTrue(cardBounds.getMinX() >= 0 && cardBounds.getMaxX() <= guide.getWidth(), cardBounds::toString);
+            assertTrue(cardBounds.getMinY() >= 0 && cardBounds.getMaxY() <= guide.getHeight(), cardBounds::toString);
+            assertTrue(actions.stream().allMatch(Button::isDisabled));
+            click(menu, startId);
+            click(menu, "back");
+            assertTrue(controller.launches.isEmpty());
+            assertSame(guide, menu.lookup("#modeGuide"));
+
+            Event.fireEvent(guide, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE,
+                    false, false, false, false));
+
+            assertNull(menu.lookup("#modeGuide"));
+            assertSame(heading, title(menu));
+            assertTrue(actions.stream().noneMatch(Button::isDisabled));
+
+            click(menu, "modeHelp");
+            click(menu, "closeGuide");
+
+            assertNull(menu.lookup("#modeGuide"));
+            assertEquals(modeTitle, title(menu).getText());
+            assertSame(heading, title(menu));
+            assertTrue(actions.stream().noneMatch(Button::isDisabled));
+            assertTrue(controller.launches.isEmpty());
+            click(menu, startId);
+            assertEquals(List.of(mode), controller.launches.stream().map(Game::getMode).toList());
             return null;
         });
     }
