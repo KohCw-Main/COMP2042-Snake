@@ -59,6 +59,8 @@ class MainMenuControllerTest {
             assertTrue(controller.createGame().isPowerUp());
             for (int i = 0; i < buttons.size(); i++) {
                 Button button = buttons.get(i);
+                assertTrue(button.getStyleClass().contains("wood-frame"));
+                assertEquals(7, button.getBorder().getImages().getFirst().getInsets().getTop());
                 assertTrue(button.getBoundsInParent().getMinX() >= 0);
                 assertTrue(button.getBoundsInParent().getMaxX() <= menu.getWidth());
                 assertTrue(button.getBoundsInParent().getMinY() >= 0);
