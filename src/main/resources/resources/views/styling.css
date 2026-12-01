@@ -44,21 +44,23 @@
 }
 
 .startAndQuitBtn {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 18;
-    -fx-text-fill: #ffffff;
-    -fx-background-image: url("res/btn.png");
-    -fx-background-repeat: no-repeat;
-    -fx-background-size: 115 40;
+    -fx-background-image: none;
+    -fx-border-image-source: url("res/btn.png");
+    -fx-border-image-slice: 12 fill;
+    -fx-border-image-width: 5 12;
+    -fx-border-image-insets: 7;
+    -fx-border-image-repeat: stretch;
+    -fx-padding: 0;
 }
 
 .startAndQuitBtn:pressed {
-    -fx-font-family: "SF Pixelate";
-    -fx-font-size: 18;
     -fx-text-fill: #000000;
-    -fx-background-image: url("res/btn_StartAndQuit_pressed.png");
-    -fx-background-repeat: no-repeat;
-    -fx-background-size: 115 40;
+    -fx-background-image: none;
+    -fx-border-image-source: url("res/btn_StartAndQuit_pressed.png");
+}
+
+.startAndQuitBtn:focused {
+    -fx-effect: dropshadow(gaussian, #f7dcaa, 8, 0.65, 0, 0);
 }
 
 .label {
@@ -88,17 +90,9 @@
 }
 
 .game-menu-card {
-    -fx-background-color: white;
-    -fx-background-radius: 8;
     -fx-effect: dropshadow(gaussian, rgba(15, 25, 19, 0.35), 22, 0, 0, 8);
     -fx-padding: 24;
     -fx-spacing: 18;
-}
-
-.game-menu-overlay .startAndQuitBtn:focused {
-    -fx-border-color: #24342d;
-    -fx-border-width: 2;
-    -fx-border-radius: 4;
 }
 
 .leaderboard-board {

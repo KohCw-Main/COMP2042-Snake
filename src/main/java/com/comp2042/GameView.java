@@ -283,7 +283,7 @@ public class GameView {
 
     private static void showMenuOverlay(StackPane overlay, Node heading, Button primary, Button secondary) {
         VBox card = new VBox(heading, primary, secondary);
-        card.getStyleClass().add("game-menu-card");
+        card.getStyleClass().addAll("game-menu-card", "wood-frame");
         card.setAlignment(Pos.CENTER);
         card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         overlay.getChildren().setAll(card);

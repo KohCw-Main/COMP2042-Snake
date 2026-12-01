@@ -12,6 +12,7 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.stage.Stage;
@@ -154,6 +155,7 @@ class GameViewResizeTest {
                 assertTrue(stage.isFullScreen());
                 press(controller, KeyCode.ESCAPE);
                 assertTrue(stage.isFullScreen());
+                assertWoodTrim((StackPane) round.scene().lookup("#pauseMenu"), "resume");
                 Button resume = (Button) round.scene().lookup("#resume");
                 assertTrue(resume.isVisible());
                 resume.fire();
@@ -261,6 +263,7 @@ class GameViewResizeTest {
         StackPane overlay = assertInstanceOf(StackPane.class, root.lookup("#roundEndMenu"));
         overlay.layout();
         assertTrue(overlay.isVisible());
+        assertWoodTrim(overlay, "newGame");
         assertTrue(title.isVisible());
         assertSame(title, overlay.lookup("#" + title.getId()));
         assertEquals(message, title.getText());
@@ -280,6 +283,18 @@ class GameViewResizeTest {
         var cardBounds = card.localToScene(card.getLayoutBounds());
         assertEquals(root.getWidth() / 2, cardBounds.getCenterX(), 1);
         assertEquals(root.getHeight() / 2, cardBounds.getCenterY(), 1);
+    }
+
+    private void assertWoodTrim(StackPane overlay, String primaryId) {
+        overlay.applyCss();
+        Region card = assertInstanceOf(Region.class, overlay.getChildren().getFirst());
+        assertTrue(card.getStyleClass().contains("wood-frame"));
+        assertTrue(card.getBackground().getFills().size() > 1);
+        for (String id : new String[]{primaryId, "quit"}) {
+            Button button = assertInstanceOf(Button.class, overlay.lookup("#" + id));
+            assertTrue(button.getStyleClass().contains("wood-frame"));
+            assertEquals(7, button.getBorder().getImages().getFirst().getInsets().getTop());
+        }
     }
 
     private void press(GameController controller, KeyCode key) {

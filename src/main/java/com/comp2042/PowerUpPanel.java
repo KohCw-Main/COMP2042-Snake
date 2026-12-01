@@ -248,13 +248,13 @@ final class PowerUpPanel extends VBox {
 
     private String phaseHint() {
         if (game.getMode() == GameMode.CLASSIC) {
-            return game.isPowerUp() ? "Collect icons to\nactivate effects." : "Special pickups off";
+            return game.isPowerUp() ? "Collect power-ups to\nactivate effects." : "Special pickups off";
         }
         return switch (game.getSeason()) {
-            case SPRING -> game.isPowerUp() ? "Spring bonus:\nMore power-ups" : "Special pickups off";
-            case SUMMER -> game.isPowerUp() ? "Break clears blocks\non contact" : "Special pickups off";
-            case AUTUMN -> game.isPowerUp() ? "Only Slow Time drops" : "Special pickups off";
-            case WINTER -> "Winter bonus:\nDouble coin points";
+            case SPRING -> game.isPowerUp() ? "Spring bonus:\nIncreased power-ups spawn rate" : "Special pickups off";
+            case SUMMER -> game.isPowerUp() ? "Summer bonus:\nIncreased break spawn rate" : "Special pickups off";
+            case AUTUMN -> game.isPowerUp() ? "Autumn bonus:\nIncreased Slow Time\n spawn rate" : "Special pickups off";
+            case WINTER -> "Winter bonus:\nCoins give double points";
         };
     }
 }
