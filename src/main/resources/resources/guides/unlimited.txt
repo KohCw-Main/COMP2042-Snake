@@ -1,11 +1,47 @@
-Use the arrow keys to start and steer. Press Esc to pause, then choose Resume or Quit. Press F11 to toggle full screen. Collect coins for points and avoid collisions.
+Movement - Use the arrow keys to start and change direction. 
 
-Spring. Collect 15 coins. Your first coin starts a five-second countdown. Each coin refreshes it. If time runs out, the run ends.
+Press ESC to pause game, Press TAB to quick start a new game of the corresponding gamemode.
+Press F11 to toggle full screen or manually drag to resize.
 
-Summer. Make 200 successful moves. Watch the maze preview and leave marked squares before the walls appear.
+Unlimited gamemode cycles through the four seasons, Spring, Summer, Autumn and Winter. Each season have its own gimmick, goal and bonus buff.
 
-Autumn. Survive 30 seconds of falling meteors and leaves. Avoid marked landing squares. Meteors leave craters that block movement for two seconds after impact.
+Completing the goal moves you to the next season and cycles infinitely. In unlimited, snake size is fixed and will not grow upon collecting coins.
+Try to get as much points as you can!
 
-Winter. Race the rival for the same coin. Get five coins ahead to advance. Fall two coins behind and the run ends. Your coins are worth double points in Winter. Avoid contact with the rival.
 
-After Winter, return to Spring with your score. Your top scores are saved to the Unlimited leaderboard. Choose New game on the result screen to start again.
+Spring : Time attack
+
+Collect 15 coins with only a 5 second interval between coins! If time runs out, the run ends.
+Increased spawn rates of powerups.
+
+Summer : Maze navigator
+
+Move a total of 200 tiles while navigating through the maze layouts. Observe the maze preview and plan ahead!
+Only break and shield powerups can spawn in this phase.
+
+Autumn : Skyfall
+
+Survive the skyfall for a total of 30 seconds! Tiles will be marked before the projectile falls. Meteor leaves a crater on the ground that lasts 2 seconds.
+Only shield can spawn in this phase, and snake length reduced for easier navigation!
+
+Winter : Mirrored paradox
+
+Race the rival for the same coin. Get two coins ahead to advance. Fall two coins behind and the run ends. Avoid contact with the rival.
+Coins are worth double points in Winter!
+
+
+Powerups - 
+
+
+Shield - Protects you from one hit. Maximum one stack at a time.
+
+Wrap - Enables edge wrapping for 10 seconds. Collecting it again refreshes the timer.
+
+Slow - Halves movement speed for 15 seconds.  Collecting it again refreshes the timer.
+
+Break - Gain the ability to break wall blocks for 15 seconds.  Collecting it again refreshes the timer.
+
+Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds.  Collecting it again refreshes the timer.
+
+
+Check leaderboard to view your top 10 scores of all time!

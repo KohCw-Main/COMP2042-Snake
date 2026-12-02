@@ -8,9 +8,9 @@ import java.util.Set;
 
 /** The rival snake and coin race for one Unlimited Winter phase. */
 public final class WinterChallenge {
-    public static final int WINNING_LEAD = 5;
+    public static final int WINNING_LEAD = 2;
     public static final int LOSING_DEFICIT = 2;
-    public static final double MOVES_PER_SECOND = 5.5;
+    public static final double MOVES_PER_SECOND = 5;
 
     public enum MoveResult { MOVED, COLLECTED_COIN, HIT_PLAYER, BLOCKED }
 
