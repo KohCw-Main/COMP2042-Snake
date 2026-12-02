@@ -1,6 +1,8 @@
 package com.comp2042;
 
 import java.io.IOException;
+import java.time.DateTimeException;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -143,7 +145,7 @@ public class MainMenuController {
                 for (int i = 0; i < entries.size(); i++) {
                     var entry = entries.get(i);
                     scores.getChildren().add(leaderboardRow(Integer.toString(i + 1), entry.scoreText(),
-                            SCORE_DATE.format(entry.playedAt())));
+                            formatScoreDate(entry.playedAt())));
                 }
             }
         } catch (IOException failure) {
@@ -152,6 +154,14 @@ public class MainMenuController {
         board.getChildren().add(scores);
         showScreen("Leaderboard", board,
                 MainMenuButton.create("back", "Back", this::showUnlimitedMenu));
+    }
+
+    private static String formatScoreDate(Instant timestamp) {
+        try {
+            return SCORE_DATE.format(timestamp);
+        } catch (DateTimeException invalidDate) {
+            return "Date unavailable";
+        }
     }
 
     private GridPane leaderboardRow(String rank, String score, String date) {

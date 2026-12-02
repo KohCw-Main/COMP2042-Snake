@@ -1,6 +1,6 @@
-Movement - Use the arrow keys to start and change direction. 
+Movement - Use the arrow keys to start and change direction.
 
-Press ESC to pause game, Press TAB to quick start a new game of the corresponding gamemode.
+Press Esc to pause or resume. Press Tab during an active round to reset it. On the result screen, choose New game to try again.
 Press F11 to toggle full screen or manually drag to resize.
 
 Unlimited gamemode cycles through the four seasons, Spring, Summer, Autumn and Winter. Each season have its own gimmick, goal and bonus buff.
@@ -11,18 +11,18 @@ Try to get as much points as you can!
 
 Spring : Time attack
 
-Collect 15 coins with only a 5 second interval between coins! If time runs out, the run ends.
+Collect 15 coins. The first coin starts a five-second countdown, and each coin refreshes it. If time runs out, the run ends.
 Increased spawn rates of powerups.
 
 Summer : Maze navigator
 
-Move a total of 200 tiles while navigating through the maze layouts. Observe the maze preview and plan ahead!
+Make 200 successful moves while navigating the maze. Watch the maze preview and plan ahead!
 Only break and shield powerups can spawn in this phase.
 
 Autumn : Skyfall
 
 Survive the skyfall for a total of 30 seconds! Tiles will be marked before the projectile falls. Meteor leaves a crater on the ground that lasts 2 seconds.
-Only shield can spawn in this phase, and snake length reduced for easier navigation!
+Only Slow Time can spawn in this phase, and your snake is shorter for easier navigation.
 
 Winter : Mirrored paradox
 
@@ -30,7 +30,7 @@ Race the rival for the same coin. Get two coins ahead to advance. Fall two coins
 Coins are worth double points in Winter!
 
 
-Powerups - 
+Powerups
 
 
 Shield - Protects you from one hit. Maximum one stack at a time.
@@ -39,9 +39,9 @@ Wrap - Enables edge wrapping for 10 seconds. Collecting it again refreshes the t
 
 Slow - Halves movement speed for 15 seconds.  Collecting it again refreshes the timer.
 
-Break - Gain the ability to break wall blocks for 15 seconds.  Collecting it again refreshes the timer.
+Break - Gain the ability to break wall blocks for 5 seconds. Collecting it again refreshes the timer.
 
-Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds.  Collecting it again refreshes the timer.
+Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer.
 
 
 Check leaderboard to view your top 10 scores of all time!

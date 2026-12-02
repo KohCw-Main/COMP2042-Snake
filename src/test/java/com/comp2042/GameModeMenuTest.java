@@ -1,5 +1,6 @@
 package com.comp2042;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -145,11 +146,14 @@ class GameModeMenuTest {
             Node card = guide.lookup("#modeGuideCard");
             assertNotNull(card);
             Label rules = assertInstanceOf(Label.class, menu.lookup("#modeGuideText"));
-            List<String> ruleDetails = classic ? List.of("wraps around the edges", "150 points", "falling meteors")
-                    : List.of("five-second countdown", "200 successful moves", "30 seconds", "five coins ahead");
-            for (String detail : ruleDetails) {
-                assertTrue(rules.getText().contains(detail), "Expected guide detail: " + detail);
+            String rulesPath = classic ? "/resources/guides/classic.txt" : "/resources/guides/unlimited.txt";
+            try (var guideFile = getClass().getResourceAsStream(rulesPath)) {
+                assertNotNull(guideFile);
+                String expected = new String(guideFile.readAllBytes(), StandardCharsets.UTF_8).strip();
+                assertFalse(expected.isBlank());
+                assertEquals(expected, rules.getText());
             }
+            assertEquals(help.getFont().getFamily(), rules.getFont().getFamily());
             menu.resize(424, 380);
             menu.layout();
             guide.layout();

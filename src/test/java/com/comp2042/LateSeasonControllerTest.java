@@ -130,10 +130,10 @@ class LateSeasonControllerTest {
                 round.putCoinNextToRival();
                 Coin firstCoin = round.coin();
                 round.press(KeyCode.LEFT);
-                // At 5.5 moves/s the first rival step takes just under 182 ms.
-                round.advance(0.181);
+                double rivalStepSeconds = 1 / WinterChallenge.MOVES_PER_SECOND;
+                round.advance(rivalStepSeconds - 0.001);
                 assertEquals(0, round.game.getWinter().getRivalCoins());
-                round.advance(0.001);
+                round.advance(0.002);
 
                 assertEquals(1, round.game.getWinter().getRivalCoins());
                 assertNotSame(firstCoin, round.coin());
@@ -146,7 +146,7 @@ class LateSeasonControllerTest {
                 round.advance(100);
                 assertEquals(1, round.game.getWinter().getRivalCoins());
                 round.press(KeyCode.LEFT);
-                round.advance(0.182);
+                round.advance(rivalStepSeconds + 0.001);
 
                 assertEquals(2, round.game.getWinter().getRivalCoins());
                 assertTrue(round.snake.getDead());
@@ -197,7 +197,7 @@ class LateSeasonControllerTest {
     }
 
     @Test
-    void fifthCoinLeadAwardsDoublePointsAndStartsTheNextSpring() throws Exception {
+    void reachingTheRequiredLeadAwardsDoublePointsAndStartsTheNextSpring() throws Exception {
         onFxThread(() -> {
             Round round = new Round(Season.WINTER);
             try {

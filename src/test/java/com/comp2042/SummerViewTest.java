@@ -36,7 +36,7 @@ class SummerViewTest {
             assertTrue(label(round, "phaseProgress").getText().contains("Moves: 0 / 200"));
             assertEquals("Obstacles in\n3.0 s", label(round, "phaseTimer").getText());
             assertFalse(allText(round.scene().getRoot()).contains("Collect a coin"));
-            assertTrue(allText(round.scene().getRoot()).contains("Break clears blocks\non contact"));
+            assertTrue(allText(round.scene().getRoot()).contains("Summer bonus"));
             assertFalse(allText(round.scene().getRoot()).contains("Spring bonus"));
             assertEquals(6.5, round.game().getSpeed());
             return null;
@@ -60,7 +60,7 @@ class SummerViewTest {
             round.game().getSummer().advance(SummerChallenge.PREVIEW_SECONDS);
             round.view().refreshStatus();
             assertTrue(label(round, "phaseProgress").getText().contains("Moves: 1 / 200"));
-            assertEquals("Dodge the blocks", label(round, "phaseTimer").getText());
+            assertEquals("Navigate through\nthe maze", label(round, "phaseTimer").getText());
 
             round.game().resetScore();
             redraw(round);

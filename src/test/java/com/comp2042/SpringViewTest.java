@@ -66,16 +66,17 @@ class SpringViewTest {
             round.game().getSpring().collectCoin();
             round.view().refreshStatus();
             assertTrue(progress.getText().contains("Coins: 1 / " + COIN_GOAL));
-            assertEquals(deadlineText(COIN_SECONDS), timer.getText());
+            assertTrue(timer.getText().contains("Collect coins before\nthe timer ends"));
+            assertTrue(timer.getText().contains(deadlineText(COIN_SECONDS)));
 
             round.game().getSpring().advance(COIN_SECONDS - 2.5, 0);
             round.view().refreshStatus();
-            assertEquals("Next coin: 2.5 s", timer.getText());
+            assertTrue(timer.getText().contains(deadlineText(2.5)));
             assertTrue(timer.getStyle().contains("#ff9477"));
 
             round.game().getSpring().collectCoin();
             round.view().refreshStatus();
-            assertEquals(deadlineText(COIN_SECONDS), timer.getText());
+            assertTrue(timer.getText().contains(deadlineText(COIN_SECONDS)));
             assertFalse(timer.getStyle().contains("#ff9477"));
             return null;
         });
@@ -157,6 +158,6 @@ class SpringViewTest {
     }
 
     private String deadlineText(double seconds) {
-        return String.format(java.util.Locale.ROOT, "Next coin: %.1f s", seconds);
+        return String.format(java.util.Locale.ROOT, "Countdown: %.1f s", seconds);
     }
 }

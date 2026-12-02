@@ -58,7 +58,7 @@ final class PowerUpPanel extends VBox {
             breakRow.setManaged(false);
         }
         scoreRow = row("Score", scoreIcon, scoreStatus,
-                "Multiply coin points for 30 seconds. Keep the strongest multiplier and refresh its timer.");
+                "Multiply coin points for 30 seconds. An equal or stronger pickup refreshes the timer.");
         instructions.setWrapText(true);
         getChildren().addAll(title, modeStatus, shieldRow, wrapRow, slowRow, breakRow,
                 scoreRow, meteorStatus, instructions);
@@ -126,7 +126,7 @@ final class PowerUpPanel extends VBox {
         String text;
         String color = "#b7c9b8";
         if (!meteors.isEnabled()) {
-            text = game.getDifficulty() == 'H' ? "Fill the entire board\nto win!" : "Fill the entire board\nto win!";
+            text = "Fill the entire board\nto win!";
         } else {
             switch (meteors.getPhase()) {
                 case WARNING -> {
@@ -155,8 +155,8 @@ final class PowerUpPanel extends VBox {
         } else if (!spring.isActive()) {
             meteorStatus.setText("Collect a coin\nto begin");
         } else {
-           meteorStatus.setText("Collect coins before\n the timer ends\n\n"
-        + "Countdown: " + timerText(spring.getRemainingSeconds()));
+            meteorStatus.setText("Collect coins before\nthe timer ends\n\n"
+                    + "Countdown: " + timerText(spring.getRemainingSeconds()));
             if (spring.getRemainingSeconds() <= 3) {
                 color = "#ff9477";
             }

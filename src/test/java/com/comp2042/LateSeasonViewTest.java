@@ -84,7 +84,8 @@ class LateSeasonViewTest {
             redraw(round);
 
             assertTrue(label(round, "phaseProgress").getText().contains("Unlimited / Winter"));
-            assertTrue(label(round, "phaseTimer").getText().contains("Lead by 5 to advance"));
+            assertTrue(label(round, "phaseTimer").getText()
+                    .contains("Lead by " + WinterChallenge.WINNING_LEAD + " to advance"));
             for (int count = 0; count < WinterChallenge.LOSING_DEFICIT; count++) {
                 Point adjacentCoin = winter.getHead();
                 adjacentCoin.translate(1, 0);
@@ -94,7 +95,8 @@ class LateSeasonViewTest {
             redraw(round);
             round.view().gameOver(round.snake());
 
-            assertTrue(label(round, "phaseProgress").getText().contains("You: 0  Rival: 2"));
+            assertTrue(label(round, "phaseProgress").getText()
+                    .contains("You: 0  Rival: " + WinterChallenge.LOSING_DEFICIT));
             assertEquals("RIVAL WINS", round.view().gameOverLabel.getText());
             assertTrue(round.view().gameOverLabel.isVisible());
             Point head = winter.getHead();
