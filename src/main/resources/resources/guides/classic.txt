@@ -1,20 +1,20 @@
-Movement - Use the arrow keys to start and change direction. 
+Movement - Use the arrow keys to start and change direction.
 
-Press ESC to pause game, Press TAB to quick start a new game of the corresponding gamemode.
+Press Esc to pause or resume. Press Tab during an active round to reset it. On the result screen, choose New game to try again.
 Press F11 to toggle full screen or manually drag to resize.
 
 Collect coins to grow and earn points. Collect different powerups to help you throughout the gameplay.
 
 Goal - Fill every playable cell with your snake to win!
 
-Easy difficulty - Edge wrapping is permanently enabled. Phase two begins at 150 points.
+Easy difficulty - The snake wraps around the edges. Phase two begins at 150 points.
 
-Normal difficulty - Phase two begins at 150 points. A silver coin will indicate the phase change, where wall blocks will spawn.
+Normal difficulty - A silver coin appears at 150 points. Collect it to start phase two and spawn wall blocks.
 
-Hard difficulty - Phase two begins at 150 points. A silver coin will indicate the phase change, where wall blocks and meteors will spawn.
+Hard difficulty - A silver coin appears at 150 points. Collect it to start phase two with wall blocks and falling meteors.
 
 
-Powerups - 
+Powerups
 
 
 Shield - Protects you from one hit. Maximum one stack at a time.
@@ -23,6 +23,6 @@ Wrap - Enables edge wrapping for 10 seconds. Collecting it again refreshes the t
 
 Slow - Halves movement speed for 15 seconds.  Collecting it again refreshes the timer.
 
-Break - Gain the ability to break wall blocks for 15 seconds.  Collecting it again refreshes the timer.
+Break - Gain the ability to break wall blocks for 5 seconds. Collecting it again refreshes the timer.
 
-Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds.  Collecting it again refreshes the timer.
+Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer.

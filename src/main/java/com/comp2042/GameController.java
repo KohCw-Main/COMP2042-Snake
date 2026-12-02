@@ -666,11 +666,11 @@ public class GameController {
     private void introduceObstacles() {
         if (!obstaclesIntroduced && game.areObstaclesEnabled()) {
             int before = obstacle.getObstacles().size();
-            int amount = game.getMode() == GameMode.CLASSIC ? game.getClassicObstacleCount() : 12;
-            obstacle.newObstacles(snek, coin, amount, pickup == null ? null : pickup.getPos());
+            obstacle.newConnectedObstacles(snek, coin, game.getClassicObstacleCount(),
+                    pickup == null ? null : pickup.getPos());
             game.decMaxScore(obstacle.getObstacles().size() - before);
             obstaclesIntroduced = true;
-            if (game.getMode() == GameMode.CLASSIC && game.getMeteors().isEnabled()) {
+            if (game.getMeteors().isEnabled()) {
                 // Begin the first warning alongside the one-time obstacle wave.
                 game.getMeteors().advance(game.getMeteors().getRemainingSeconds(), obstacle);
             }

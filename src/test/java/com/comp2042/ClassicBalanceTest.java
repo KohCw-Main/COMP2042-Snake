@@ -97,6 +97,8 @@ class ClassicBalanceTest {
             set(round.controller(), "coin", coinAt(round, new Point(9, 10), true));
             tick(round);
             assertEquals(14, round.obstacles().getObstacles().size());
+            assertTrue(BoardConnectivity.isConnectedWithoutDeadEnds(
+                    round.game().getWidth(), round.game().getHeight(), round.obstacles().getObstacles()));
             assertTrue(round.game().getMeteors().isEnabled());
             assertEquals(List.of(true), round.phaseChanges());
 
