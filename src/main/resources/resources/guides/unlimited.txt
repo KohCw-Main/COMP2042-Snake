@@ -26,7 +26,7 @@ Only Slow Time can spawn in this phase, and your snake is shorter for easier nav
 
 Winter : Mirrored paradox
 
-Race the rival for the same coin. Get two coins ahead to advance. Fall two coins behind and the run ends. Avoid contact with the rival.
+Race the rival for the same coin. Get four coins ahead to advance. Fall two coins behind and the run ends. Avoid contact with the rival.
 Coins are worth double points in Winter!
 
 
