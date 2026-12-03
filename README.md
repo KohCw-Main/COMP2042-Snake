@@ -1,3 +1,5 @@
+# COMP2042-Snake
+
 ## 1. GitHub
 
 [COMP2042-Snake repository](https://github.com/KohCw-Main/COMP2042-Snake)
@@ -13,7 +15,7 @@
 ### Build and run on Windows
 
 1. Open PowerShell in the project folder containing `pom.xml` and `mvnw.cmd`.
-2. Check that Maven is using the correct JDK.
+2. Set `JAVA_HOME` to the JDK installation folder and check that Maven is using it.
 
    ```powershell
    .\mvnw.cmd -version
@@ -31,10 +33,15 @@
    .\mvnw.cmd javafx:run
    ```
 
-5. To run the JUnit suite or build the JAR, use the commands below. The `package` command runs the tests before creating `target/snake-javafx.jar`.
+5. Run the JUnit suite.
 
    ```powershell
    .\mvnw.cmd test
+   ```
+
+6. To build the JAR, run the Maven packaging command. The project is configured to run the tests and write the JAR to `target/snake-javafx.jar`. See section 4 for the packaging verification status.
+
+   ```powershell
    .\mvnw.cmd package
    ```
 
@@ -44,56 +51,69 @@ On macOS or Linux, use `sh ./mvnw` in place of `.\mvnw.cmd`.
 
 ### Gameplay extensions
 
-- **Classic difficulty levels.** Game mode that preserves the original properties of the snake game. Easy lets the snake wrap around the border. In Normal and Hard, reaching 150 points spawns a silver coin. Collecting it adds walls, and Hard also introduces falling meteors. All three difficulties are won by filling every playable cell.
-  
-- **Unlimited mode.** Unlimited game mode cycles through the four seasons, Spring, Summer, Autumn and Winter. Each season have its own gimmick, goal and bonus buff. Completing the goal moves you to the next season and cycles infinitely. In unlimited, snake size is fixed and will not grow upon collecting coins.
+- **Classic difficulty levels.** Easy lets the snake wrap around the edges. In Normal and Hard, reaching 150 points spawns a silver coin. Collecting it adds walls, and Hard also introduces falling meteors. Fill every playable cell to win on any difficulty.
+
+- **Unlimited mode.** Spring, Summer, Autumn, and Winter each have a different challenge. Completing Winter starts a new Spring and carries the score forward. The snake normally has four segments and drops to three in Autumn. Collecting coins awards points without growing the snake.
 
   | Season | Objective |
   | --- | --- |
   | Spring | Collect 15 coins. The first coin starts a five-second countdown, and each subsequent coin refreshes it. |
   | Summer | Complete 200 successful moves while navigating a maze. A preview marks where the walls will appear. |
   | Autumn | Survive 30 seconds of falling meteors and leaves. Meteors leave craters that block movement for two seconds. |
-  | Winter | Spawns rival snake NPC that fights for the same coin. Get four coins ahead of the rival snake to advance. Falling two coins behind ends the run. Player coins award double points. |
+  | Winter | Race a rival snake for the shared coin. Get four coins ahead of the rival snake to advance. Falling two coins behind ends the run. Player coins award double points. |
 
-- **Power-ups.** Added power-ups to aid with gameplay. Power-ups can be toggled on or off from main menu.
+- **Power-ups.** Players can toggle power-ups in the main menu. The sidebar shows active effects.
+
   | Power-up | Effects |
   | --- | --- |
   | Shield | Protects you from one hit. Maximum one stack at a time.
   | Wrap | Enables edge wrapping for 10 seconds. Collecting it again refreshes the timer. |
-  | Slow | Halves movement speed for 15 seconds.  Collecting it again refreshes the timer. |
-  | Break | Gain the ability to break wall blocks for 5 seconds. Collecting it again refreshes the timer. |
+  | Slow | Halves movement speed for 15 seconds. Collecting it again refreshes the timer. |
+  | Break | Breaks wall blocks on contact for five seconds. Collecting it again refreshes the timer. |
   | Score Booster | Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer. |
 
 - **Pause and result screens.** Esc opens a pause menu in both modes. Players can resume or quit to the mode menu. The result screen offers a new game or a return to the menu. It displays the final score after a loss and the elapsed play time after a Classic win.
-  
+
 - **Guides and leaderboard.** A `?` button opens a scrollable guide from each mode menu. The Unlimited leaderboard saves the ten highest scores locally and reloads them when opened.
-  
-- **Graphics and sound.** Game supports flexible window size. The board now scales with the window, and F11 toggles full screen. Seasonal backgrounds and wood frames distinguish the board and menus. Added full bgm to main menu, classic mode and unlimited mode. Each difficulty in classic have their respective bgm, and unlimited mode bgm differs for each season. Music loops, continues during pause, and crossfades over 600 ms when the phase switches to a different track.
 
-### Maintenance improvements and bugs fixed
+- **Graphics and sound.** The board scales with the window, and F11 toggles full screen. Seasonal backgrounds and wood frames distinguish the board and menus. The main menu has its own track. Classic shares an opening track across all three difficulties, then switches to a track specific to the difficulty in phase two. Unlimited shares one track across Spring and Summer and another across Autumn and Winter. Music loops, continues during pause, and crossfades over 600 ms when the track changes.
 
-### Bug Fixes
+### Maintenance improvements
 
-- **Direction bug** Prevent reversing from Up to Down. The Down Arrow check now rejects input while the snake is moving Up.
-- **Rainbow coin not spawning** Rainbow coin branch was unreachable and rainbow coins will never spawn due to duplicate roll as gold coin.
-- **Prevent duplicate and off-board obstacles** Obstacles could spawn on same cell of out of bounds.
-- **Scoring error** Scores needed to win do not reset if a new game was started using Tab.
-- **Visual bug for snake body when turning** Updated the tail renderer to recognize adjacent body segments across opposite board edges.
+#### Bug fixes
 
-### Maintenance Improvements
+- **Direction reversal.** `GameController.java` now rejects Down input while the snake is moving up, preventing an immediate reversal into its body.
+- **Unreachable Rainbow Coin.** The original spawn branch reused the Gold Coin’s random roll. The final pickup system in `PowerUpPickup.java` and `PowerUpType.java` supersedes the legacy coin. Scoring coins and power-up effects are handled separately.
+- **Duplicate or off-board walls.** `Obstacle.java` builds walls from distinct, free, in-bounds cells.
+- **Win target on restart.** Restarting with Tab now restores Classic’s win target through `Game.resetScore()`, so walls from a previous round do not affect the new target.
+- **Tail orientation after wrapping.** `GameView.java` recognizes when neighboring segments lie on opposite edges and draws the tail facing the correct direction.
+
+#### Stability and design
 
 - **Safer wall placement.** Tracing Classic wall generation through to coin spawning showed that random walls could cut off a coin or leave a cell with only one exit. `Obstacle` now rejects those layouts. `BoardConnectivity` shares the grid traversal with `SummerLayouts` and uses a boolean grid for wall lookups.
 - **Leaderboard recovery.** `MainMenuController` displays a fallback date when a saved timestamp cannot be formatted, keeping that score and the other entries visible.
-- **Regression coverage.** JUnit tests check movement and collisions, Classic win conditions, seasonal progression, power-up timing, menu navigation, and score persistence. A fresh test build passed all 220 tests with zero failures or skips.
+- **Single responsibility.** Moved sprite rendering into `GameView` so `Snake` can focus on grid movement and collisions. Each Unlimited challenge tracks its own objective. Rendering and rule changes can be tested independently.
+- **Testable dependencies.** `GameController` accepts a clock and a score-saving callback. Tests can advance time deterministically and capture scores in memory.
+
+### Verification
+
+A fresh JUnit build passed **220 tests across 36 test classes**, with zero failures, errors, or skips. Run the suite with the command in section 2. Maven writes the reports to `target/surefire-reports/`.
+
+| Scenario | Test class | Expected result |
+| --- | --- | --- |
+| Classic Normal and Hard reach 150 points and collect the silver coin | `ClassicBalanceTest` | The silver coin appears at 150 points. Walls appear only after it is collected, and meteors activate in Hard. |
+| A wall candidate would leave a corner coin with one exit | `ObstacleTest` | The placement is rejected, and Normal and Hard retain their standard wall counts in the standard-board tests. |
+| The player reaches the required Winter lead with a 1.5x score booster active | `LateSeasonControllerTest` | Winter doubles the coin’s base value before the booster is applied, taking the score from 30 to 45. The next Spring starts with that score. |
+| A saved score has a date outside the display formatter’s range | `LeaderboardMenuTest` | The score remains ranked, displays a fallback date, and other scores still appear. |
 
 ## 4. Implemented but Not Working Properly
 
-- No unresolved gameplay defects were identified during final verification. All 220 JUnit tests passed.
-The game compiled and launched successfully using the JavaFX Maven plugin.
+- **Gameplay.** Final verification found no unresolved gameplay defects.
+- **Standalone JAR.** Compilation and launch through the JavaFX Maven plugin were verified. Standalone JAR packaging remains unverified because the test environment could not download the Maven packaging plugin.
 
 ## 5. Features Not Implemented
 
-- **Smooth animation between grid cells.** Snake movement is based on cells, which means that the faster the snake movement speed, the smoother the gameplay and vice versa. I tried animating the snake between cells, especially at Summer’s slower speed to improve FPS when slowed. During playtesting, the controls felt less responsive and the snake briefly rendered incorrectly after turns and collisions. Since implementing the idea might be too complicated and out of my knowledge, I kept grid-based movement so the displayed position updates on the same step as movement and collision checks.
+- **Smooth animation between grid cells.** I tried interpolating the snake between cells to make the steps look smoother at Summer’s slower speed. During playtesting, controls felt less responsive and the snake briefly rendered incorrectly after turns and collisions. I kept grid-based movement so the displayed position updates on the same step as movement and collision checks.
 
 ## 6. New Java Classes
 
@@ -149,7 +169,7 @@ The following classes were modified from the starter code. All are located in `s
 | `SilverCoin.java` | Added support for reserving the current power-up’s cell when placing the silver coin and reused a single image across instances. `GameController` now uses this coin as the one-time trigger for phase two in Classic Normal and Hard. |
 | `GameController.java` | Fixed the direction check that allowed reversing from Up to Down, and made input state specific to each round. Added timer cleanup when a round or window closes. The controller also coordinates power-ups, seasonal transitions, pause and result screens, and saving an Unlimited score once per run. |
 | `GameView.java` | Moved sprite ownership into the view and draws cached images directly on the canvas using rotation transforms, avoiding a new image snapshot for each segment on every redraw. Fixed wrapped tail orientation and stale turn markers. Added responsive board layout, seasonal artwork, hazard indicators, and the power-up sidebar. |
-| `MainMenuController.java` | Replaced the single start flow with mode and difficulty selection, a power-up toggle, per-mode guides, and the Unlimited leaderboard. Quitting a round returns to its mode menu. A saved score with an unreadable timestamp now displays a fallback date so the board remains usable. |
+| `MainMenuController.java` | Replaced the single start flow with mode and difficulty selection, a power-up toggle, per-mode guides, and the Unlimited leaderboard. Quitting a round returns to its mode menu. A saved score with a timestamp outside the display formatter’s supported range now displays a fallback date so the board remains usable. |
 | `ViewManager.java` | Replaced the FXML menu loader with the menu built by `MainMenuController`. Set minimum sizes for the resizable menu and game windows, and connected window and round transitions to the soundtrack. |
 | `Main.java` | Added a JavaFX shutdown hook that closes the soundtrack through `ViewManager`, releasing media resources when the application exits. |
 
@@ -157,12 +177,13 @@ The starter classes `BlueCoin.java`, `GoldCoin.java`, and `RainbowCoin.java` wer
 
 ## 8. Unexpected Problems
 
-- **Slow rendering as the snake grew.** The original renderer created a rotated image snapshot for each snake segment on every redraw. This became expensive as the snake grew longer, thus lowering the game's FPS and making it lag and slow. I changed `GameView.java` to draw cached sprites directly onto the canvas and rotate them with canvas transforms. `RenderingRegressionTest.java` checks that the sprite orientation is preserved.
+- **Slow rendering as the snake grew.** The original renderer created a rotated image snapshot for each snake segment on every redraw. I changed `GameView.java` to draw cached sprites directly onto the canvas using rotation transforms, removing a per-segment snapshot from the render loop. `RenderingRegressionTest.java` checks that sprite orientation is preserved.
 
 - **Coins could become unreachable in Classic.** Random wall placement could isolate an open cell or leave it with only one exit. A coin could then spawn where the player could not reach it or continue after collecting it. I added a connectivity check in `Obstacle.java` to reject those wall placements. `ObstacleTest.java` reproduces the corner case and checks that the standard wall counts are retained.
 
-- **Background music volume not syncing properly.** Java caps the volume modifier of music to a range from 0 to 1 which corresponds to 0 to 100%. Fixed the issue by manually adjusting music source externally before importing into the game.
-  
+- **Uneven soundtrack volume.** JavaFX’s `MediaPlayer` volume ranges from 0 to 1. I adjusted the source audio levels before importing the tracks so the volume could be balanced within that range.
+
 - **A round timer could keep running after the window closed.** I added cleanup to the window’s hidden event in `GameController.java` so closing a round stops its movement and phase timers. `GameControllerTest.java` verifies that the timer stops when the window closes.
 
-- **Winter tests used an old balance value after an incremental build.** After changing the winning lead from two coins to four, Maven reused compiled tests that still contained the old constant. Rebuilding the test classes resolved the mismatch. 
+- **Winter tests used an old balance value after an incremental build.** After changing the winning lead from two coins to four, Maven reused compiled tests that still contained the old constant. Rebuilding the test classes resolved the mismatch.
+
