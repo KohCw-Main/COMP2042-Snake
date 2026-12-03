@@ -56,16 +56,13 @@ On macOS or Linux, use `sh ./mvnw` in place of `.\mvnw.cmd`.
   | Winter | Spawns rival snake NPC that fights for the same coin. Get four coins ahead of the rival snake to advance. Falling two coins behind ends the run. Player coins award double points. |
 
 - **Power-ups.** Added power-ups to aid with gameplay. Power-ups can be toggled on or off from main menu.
-
-Shield - Protects you from one hit. Maximum one stack at a time.
-
-Wrap - Enables edge wrapping for 10 seconds. Collecting it again refreshes the timer.
-
-Slow - Halves movement speed for 15 seconds.  Collecting it again refreshes the timer.
-
-Break - Gain the ability to break wall blocks for 5 seconds. Collecting it again refreshes the timer.
-
-Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer.
+  **| Power-up | Effects |**
+  | --- | --- |
+  | Shield | Protects you from one hit. Maximum one stack at a time.
+  | Wrap | Enables edge wrapping for 10 seconds. Collecting it again refreshes the timer. |
+  | Slow | Halves movement speed for 15 seconds.  Collecting it again refreshes the timer. |
+  | Break | Gain the ability to break wall blocks for 5 seconds. Collecting it again refreshes the timer. |
+  | Score Booster | Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer. |
 
 - **Pause and result screens.** Esc opens a pause menu in both modes. Players can resume or quit to the mode menu. The result screen offers a new game or a return to the menu. It displays the final score after a loss and the elapsed play time after a Classic win.
   
@@ -91,9 +88,50 @@ Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Co
 
 ## 4. Implemented but Not Working Properly
 
-No unresolved gameplay defects were identified during final verification. All 220 JUnit tests passed.
+- No unresolved gameplay defects were identified during final verification. All 220 JUnit tests passed.
 The game compiled and launched successfully using the JavaFX Maven plugin.
 
 ## 5. Features Not Implemented
 
 - **Smooth animation between grid cells.** Snake movement is based on cells, which means that the faster the snake movement speed, the smoother the gameplay and vice versa. I tried animating the snake between cells, especially at Summer’s slower speed to improve FPS when slowed. During playtesting, the controls felt less responsive and the snake briefly rendered incorrectly after turns and collisions. Since implementing the idea might be too complicated and out of my knowledge, I kept grid-based movement so the displayed position updates on the same step as movement and collision checks.
+
+## 6. New Java Classes
+
+### Application code
+
+The following 17 Java types were added under `src/main/java/com/comp2042/`. Each type is in a `.java` file with the same name.
+
+| Class or enum | Purpose |
+| --- | --- |
+| `GameMode` | Defines Classic and Unlimited so the menus and game logic can select the appropriate rules. |
+| `Season` | Defines Spring, Summer, Autumn, and Winter for the recurring Unlimited cycle. |
+| `SpringChallenge` | Tracks coins collected and handles the countdown that refreshes after each coin. |
+| `SummerChallenge` | Tracks successful moves and manages the maze preview before the walls appear. |
+| `SummerLayouts` | Loads Summer maze layouts from resources and validates their routes. This keeps maze designs editable separately from gameplay code. |
+| `AutumnChallenge` | Schedules meteor and leaf barrages, manages temporary craters, and tracks the survival timer. |
+| `WinterChallenge` | Controls the rival snake, finds routes to the shared coin, and tracks the coin lead that determines whether the player advances or loses. |
+| `MeteorChallenge` | Manages the warning, impact, and cooldown for a falling hazard. Classic Hard and Unlimited Autumn reuse this timing logic. |
+| `BoardConnectivity` | Checks whether open cells connect and, when required, whether each cell has at least two exits. Classic wall placement and Summer maze validation share this logic. |
+| `PowerUpType` | Defines pickup types, score multipliers, and spawn probabilities by mode or season. |
+| `PowerUpPickup` | Selects a power-up and places it in a free cell away from the coin, snake, walls, and reserved cells. |
+| `PowerUpState` | Tracks active effects, their timers, shield consumption, and the rules for refreshing score boosters. |
+| `PowerUpPanel` | Displays active effects, countdowns, and objective progress next to the board. |
+| `MainMenuButton` | Builds consistently styled buttons for menus and overlays. |
+| `ModeGuide` | Loads the rules for each mode from a text resource and displays them in a scrollable overlay. |
+| `LeaderboardStore` | Saves and loads the ten highest Unlimited scores and ranks them across sessions. |
+| `BackgroundMusic` | Selects and loops tracks, keeps playback running when phases share a track, and crossfades when the track changes. |
+
+### Test code
+
+I added 36 JUnit test classes and the `FxTestSupport` helper under `src/test/java/com/comp2042/`. The helper starts JavaFX and runs UI test actions on the JavaFX application thread.
+
+| Coverage | Test classes |
+| --- | --- |
+| Core movement, collisions, and board state | `GameTest`, `SnakeTest`, `SnakeShieldTest`, `SnakeMeteorTest`, `ObstacleTest`, `GameControllerTest` |
+| Classic difficulty and mode rules | `ClassicBalanceTest`, `GameModeTest`, `GameModeRoundTest`, `MeteorChallengeTest`, `MeteorControllerTest` |
+| Spring and Summer objectives, controllers, and views | `SpringChallengeTest`, `SpringControllerTest`, `SpringViewTest`, `SummerChallengeTest`, `SummerControllerTest`, `SummerLayoutsTest`, `SummerViewTest` |
+| Autumn barrages and the Winter rival | `AutumnChallengeTest`, `WinterChallengeTest`, `LateSeasonControllerTest`, `LateSeasonViewTest` |
+| Power-up spawning, activation, and timing | `PowerUpSpawnTest`, `PowerUpControllerTest`, `PowerUpStateTest`, `PowerUpExtensionTest` |
+| Menu navigation, mode guides, pause, and round results | `MainMenuControllerTest`, `GameModeMenuTest`, `PauseControllerTest`, `PauseMenuNavigationTest`, `RoundEndMenuTest` |
+| Unlimited scoring and leaderboard persistence | `UnlimitedScoreTest`, `LeaderboardStoreTest`, `LeaderboardMenuTest` |
+| Rendering and window resizing | `RenderingRegressionTest`, `GameViewResizeTest` |
