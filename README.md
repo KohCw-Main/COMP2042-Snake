@@ -45,7 +45,7 @@ On macOS or Linux, use `sh ./mvnw` in place of `.\mvnw.cmd`.
 ### Gameplay extensions
 
 - **Classic difficulty levels.** Game mode that preserves the original properties of the snake game. Easy lets the snake wrap around the border. In Normal and Hard, reaching 150 points spawns a silver coin. Collecting it adds walls, and Hard also introduces falling meteors. All three difficulties are won by filling every playable cell.
-- 
+  
 - **Unlimited mode.** Unlimited game mode cycles through the four seasons, Spring, Summer, Autumn and Winter. Each season have its own gimmick, goal and bonus buff. Completing the goal moves you to the next season and cycles infinitely. In unlimited, snake size is fixed and will not grow upon collecting coins.
 
   | Season | Objective |
@@ -68,9 +68,9 @@ Break - Gain the ability to break wall blocks for 5 seconds. Collecting it again
 Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Collect the same or a stronger booster to refresh the timer.
 
 - **Pause and result screens.** Esc opens a pause menu in both modes. Players can resume or quit to the mode menu. The result screen offers a new game or a return to the menu. It displays the final score after a loss and the elapsed play time after a Classic win.
-- 
+  
 - **Guides and leaderboard.** A `?` button opens a scrollable guide from each mode menu. The Unlimited leaderboard saves the ten highest scores locally and reloads them when opened.
-- 
+  
 - **Graphics and sound.** Game supports flexible window size. The board now scales with the window, and F11 toggles full screen. Seasonal backgrounds and wood frames distinguish the board and menus. Added full bgm to main menu, classic mode and unlimited mode. Each difficulty in classic have their respective bgm, and unlimited mode bgm differs for each season. Music loops, continues during pause, and crossfades over 600 ms when the phase switches to a different track.
 
 ### Maintenance improvements and bugs fixed
@@ -88,3 +88,12 @@ Score Booster - Comes in variants of 1.1x/1.5x/2.0x and lasts for 30 seconds. Co
 - **Safer wall placement.** Tracing Classic wall generation through to coin spawning showed that random walls could cut off a coin or leave a cell with only one exit. `Obstacle` now rejects those layouts. `BoardConnectivity` shares the grid traversal with `SummerLayouts` and uses a boolean grid for wall lookups.
 - **Leaderboard recovery.** `MainMenuController` displays a fallback date when a saved timestamp cannot be formatted, keeping that score and the other entries visible.
 - **Regression coverage.** JUnit tests check movement and collisions, Classic win conditions, seasonal progression, power-up timing, menu navigation, and score persistence. A fresh test build passed all 220 tests with zero failures or skips.
+
+## 4. Implemented but Not Working Properly
+
+No unresolved gameplay defects were identified during final verification. All 220 JUnit tests passed.
+The game compiled and launched successfully using the JavaFX Maven plugin.
+
+## 5. Features Not Implemented
+
+- **Smooth animation between grid cells.** Snake movement is based on cells, which means that the faster the snake movement speed, the smoother the gameplay and vice versa. I tried animating the snake between cells, especially at Summer’s slower speed to improve FPS when slowed. During playtesting, the controls felt less responsive and the snake briefly rendered incorrectly after turns and collisions. Since implementing the idea might be too complicated and out of my knowledge, I kept grid-based movement so the displayed position updates on the same step as movement and collision checks.
