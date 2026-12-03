@@ -135,3 +135,22 @@ I added 36 JUnit test classes and the `FxTestSupport` helper under `src/test/jav
 | Menu navigation, mode guides, pause, and round results | `MainMenuControllerTest`, `GameModeMenuTest`, `PauseControllerTest`, `PauseMenuNavigationTest`, `RoundEndMenuTest` |
 | Unlimited scoring and leaderboard persistence | `UnlimitedScoreTest`, `LeaderboardStoreTest`, `LeaderboardMenuTest` |
 | Rendering and window resizing | `RenderingRegressionTest`, `GameViewResizeTest` |
+
+## 7. Modified Java Classes
+
+The following classes were modified from the starter code. All are located in `src/main/java/com/comp2042/`.
+
+| Class | Changes and rationale |
+| --- | --- |
+| `Game.java` | Separated the coin count used for Classic gamemode’s win condition from the points shown to the player. Adding or breaking walls now adjusts the win target to match the number of playable cells, and restarting restores the original target. The class also manages difficulty settings and Unlimited phase progression. |
+| `Snake.java` | Consolidated collision checks so all four directions follow the same rules, including checking the destination after wrapping. A blocked move restores the previous position and direction. Added Shield, Break, seasonal hazards, and mode-specific lengths. Moved sprite handling into `GameView` so movement and collisions can be tested independently of JavaFX rendering. |
+| `Obstacle.java` | Replaced repeated random placement attempts with a shuffled list of free, in-bounds cells. This prevents duplicate walls and keeps existing pickups clear. Classic wall generation now also rejects layouts that disconnect open cells or leave a cell with only one exit. |
+| `Coin.java` | Replaced the random retry loop with selection from a bounded list of available cells. Coins avoid the snake, walls, power-ups, and reserved seasonal cells. If no cell is available, placement reports the error immediately. The red coin image is loaded once and reused. |
+| `SilverCoin.java` | Added support for reserving the current power-up’s cell when placing the silver coin and reused a single image across instances. `GameController` now uses this coin as the one-time trigger for phase two in Classic Normal and Hard. |
+| `GameController.java` | Fixed the direction check that allowed reversing from Up to Down, and made input state specific to each round. Added timer cleanup when a round or window closes. The controller also coordinates power-ups, seasonal transitions, pause and result screens, and saving an Unlimited score once per run. |
+| `GameView.java` | Moved sprite ownership into the view and draws cached images directly on the canvas using rotation transforms, avoiding a new image snapshot for each segment on every redraw. Fixed wrapped tail orientation and stale turn markers. Added responsive board layout, seasonal artwork, hazard indicators, and the power-up sidebar. |
+| `MainMenuController.java` | Replaced the single start flow with mode and difficulty selection, a power-up toggle, per-mode guides, and the Unlimited leaderboard. Quitting a round returns to its mode menu. A saved score with an unreadable timestamp now displays a fallback date so the board remains usable. |
+| `ViewManager.java` | Replaced the FXML menu loader with the menu built by `MainMenuController`. Set minimum sizes for the resizable menu and game windows, and connected window and round transitions to the soundtrack. |
+| `Main.java` | Added a JavaFX shutdown hook that closes the soundtrack through `ViewManager`, releasing media resources when the application exits. |
+
+The starter classes `BlueCoin.java`, `GoldCoin.java`, and `RainbowCoin.java` were removed when power-ups became separate pickups. This lets coins handle scoring and progression while the power-up classes handle effects and their timers.
