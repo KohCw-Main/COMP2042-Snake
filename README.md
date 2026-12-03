@@ -56,7 +56,7 @@ On macOS or Linux, use `sh ./mvnw` in place of `.\mvnw.cmd`.
   | Winter | Spawns rival snake NPC that fights for the same coin. Get four coins ahead of the rival snake to advance. Falling two coins behind ends the run. Player coins award double points. |
 
 - **Power-ups.** Added power-ups to aid with gameplay. Power-ups can be toggled on or off from main menu.
-  **| Power-up | Effects |**
+  | Power-up | Effects |
   | --- | --- |
   | Shield | Protects you from one hit. Maximum one stack at a time.
   | Wrap | Enables edge wrapping for 10 seconds. Collecting it again refreshes the timer. |
