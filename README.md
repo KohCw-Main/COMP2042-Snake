@@ -154,3 +154,15 @@ The following classes were modified from the starter code. All are located in `s
 | `Main.java` | Added a JavaFX shutdown hook that closes the soundtrack through `ViewManager`, releasing media resources when the application exits. |
 
 The starter classes `BlueCoin.java`, `GoldCoin.java`, and `RainbowCoin.java` were removed when power-ups became separate pickups. This lets coins handle scoring and progression while the power-up classes handle effects and their timers.
+
+## 8. Unexpected Problems
+
+- **Slow rendering as the snake grew.** The original renderer created a rotated image snapshot for each snake segment on every redraw. This became expensive as the snake grew longer, thus lowering the game's FPS and making it lag and slow. I changed `GameView.java` to draw cached sprites directly onto the canvas and rotate them with canvas transforms. `RenderingRegressionTest.java` checks that the sprite orientation is preserved.
+
+- **Coins could become unreachable in Classic.** Random wall placement could isolate an open cell or leave it with only one exit. A coin could then spawn where the player could not reach it or continue after collecting it. I added a connectivity check in `Obstacle.java` to reject those wall placements. `ObstacleTest.java` reproduces the corner case and checks that the standard wall counts are retained.
+
+- **Background music volume not syncing properly.** Java caps the volume modifier of music to a range from 0 to 1 which corresponds to 0 to 100%. Fixed the issue by manually adjusting music source externally before importing into the game.
+  
+- **A round timer could keep running after the window closed.** I added cleanup to the window’s hidden event in `GameController.java` so closing a round stops its movement and phase timers. `GameControllerTest.java` verifies that the timer stops when the window closes.
+
+- **Winter tests used an old balance value after an incremental build.** After changing the winning lead from two coins to four, Maven reused compiled tests that still contained the old constant. Rebuilding the test classes resolved the mismatch. 
