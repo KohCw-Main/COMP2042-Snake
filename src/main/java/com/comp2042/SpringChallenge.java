@@ -2,12 +2,20 @@ package com.comp2042;
 
 /** Coin progress and the refreshable deadline for one Unlimited Spring phase. */
 public final class SpringChallenge {
+    /** Number of coins needed to complete Spring. */
     public static final int COIN_GOAL = 15;
+    /** Seconds available at the start of each coin deadline. */
     public static final double COIN_SECONDS = 5;
 
+    /** Coins collected in this Spring. */
     private int coins;
+    /** Time left on the current deadline. */
     private double remainingSeconds = COIN_SECONDS;
+    /** Number of the current Unlimited cycle, starting at one. */
     private int roundNumber = 1;
+
+    /** Creates the first Spring with the countdown waiting for a coin. */
+    public SpringChallenge() { }
 
     /** Counts a coin and starts or refreshes the deadline, unless the phase has ended. */
     public void collectCoin() {
@@ -21,7 +29,10 @@ public final class SpringChallenge {
     /**
      * Advances a running deadline by elapsed gameplay time. Slow Time halves its drain
      * for the portion of this interval during which the effect was still active.
-     * The caller omits paused time and supplies Slow Time's duration at interval start.
+     *
+     * @param seconds elapsed gameplay seconds, excluding pauses
+     * @param slowSecondsRemaining Slow Time seconds remaining at the start of the interval
+     * @throws IllegalArgumentException if either duration is negative or nonfinite
      */
     public void advance(double seconds, double slowSecondsRemaining) {
         if (!Double.isFinite(seconds) || seconds < 0
@@ -37,35 +48,61 @@ public final class SpringChallenge {
         remainingSeconds = remaining > 1e-9 ? remaining : 0;
     }
 
-    /** True only while an activated phase is still running. */
+    /**
+     * Checks whether the coin deadline is running.
+     *
+     * @return whether at least one coin was collected and Spring has yet to end
+     */
     public boolean isActive() {
         return coins > 0 && !isComplete() && !isExpired();
     }
 
-    /** True after reaching the coin goal; score multipliers do not affect this goal. */
+    /**
+     * Checks the coin goal independently of score multipliers.
+     *
+     * @return whether the required number of coins was collected
+     */
     public boolean isComplete() {
         return coins >= COIN_GOAL;
     }
 
-    /** True once an activated phase's deadline reaches zero. */
+    /**
+     * Checks for a missed coin deadline.
+     *
+     * @return whether the deadline reached zero after the first coin
+     */
     public boolean isExpired() {
         return coins > 0 && remainingSeconds == 0;
     }
 
+    /**
+     * Gets the current phase progress.
+     *
+     * @return coins collected in this Spring
+     */
     public int getCoins() {
         return coins;
     }
 
-    /** Returns the deadline available for the next coin. */
+    /**
+     * Gets the current deadline.
+     *
+     * @return gameplay seconds available to collect the next coin
+     */
     public double getRemainingSeconds() {
         return remainingSeconds;
     }
 
+    /**
+     * Gets the current cycle number.
+     *
+     * @return one-based Unlimited cycle number
+     */
     public int getRoundNumber() {
         return roundNumber;
     }
 
-    /** Prepares another inactive Spring phase while retaining the phase count. */
+    /** Increments the cycle number and prepares another inactive Spring phase. */
     public void nextRound() {
         roundNumber++;
         clearProgress();
@@ -77,6 +114,7 @@ public final class SpringChallenge {
         clearProgress();
     }
 
+    /** Clears coin progress and restores the full deadline. */
     private void clearProgress() {
         coins = 0;
         remainingSeconds = COIN_SECONDS;
