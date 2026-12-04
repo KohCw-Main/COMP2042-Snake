@@ -186,3 +186,4 @@ The starter classes `BlueCoin.java`, `GoldCoin.java`, and `RainbowCoin.java` wer
 - **A round timer could keep running after the window closed.** I added cleanup to the window’s hidden event in `GameController.java` so closing a round stops its movement and phase timers. `GameControllerTest.java` verifies that the timer stops when the window closes.
 
 - **Winter tests used an old balance value after an incremental build.** After changing the winning lead from two coins to four, Maven reused compiled tests that still contained the old constant. Rebuilding the test classes resolved the mismatch.
+
