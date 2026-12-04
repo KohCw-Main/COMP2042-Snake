@@ -15,10 +15,20 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+/** Displays a scrollable, mode-specific help overlay. */
 final class ModeGuide extends StackPane {
+    /** Records failures while loading guide text. */
     private static final System.Logger LOGGER = System.getLogger(ModeGuide.class.getName());
+    /** Button that dismisses the overlay. */
     private final Button closeButton;
 
+    /**
+     * Creates a guide overlay with keyboard and button controls for closing it.
+     *
+     * @param heading title displayed above the guide text
+     * @param mode game mode whose instructions to load
+     * @param close operation that dismisses the overlay
+     */
     ModeGuide(String heading, GameMode mode, Runnable close) {
         setId("modeGuide");
         getStyleClass().add("game-menu-overlay");
@@ -60,10 +70,17 @@ final class ModeGuide extends StackPane {
         });
     }
 
+    /** Moves keyboard focus to Close after the overlay is attached. */
     void focusClose() {
         closeButton.requestFocus();
     }
 
+    /**
+     * Reads the bundled guide for a game mode as UTF-8.
+     *
+     * @param mode game mode whose instructions to read
+     * @return the guide text, or a fallback message if the resource is unavailable
+     */
     private static String readGuide(GameMode mode) {
         String resource = switch (mode) {
             case CLASSIC -> "/resources/guides/classic.txt";

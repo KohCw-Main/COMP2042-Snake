@@ -24,46 +24,93 @@ import javafx.scene.paint.Color;
 import javafx.stage.Stage;
 import javafx.scene.transform.Scale;
 
+/** Renders the board, status panel, and in-game menus for a Snake round. */
 public class GameView {
+    /** Unscaled height of the score footer. */
     public static final double SCORE_HEIGHT = 40;
+    /** Unscaled width of the power-up panel. */
     public static final double PANEL_WIDTH = 180;
+    /** Unscaled gap between the board and power-up frames. */
     public static final double PANEL_GAP = 16;
+    /** Unscaled thickness of one frame edge. */
     static final double FRAME_WIDTH = 9;
+    /** Unscaled outer margin around the game layout. */
     static final double VIEWPORT_PADDING = 12;
+    /** Player head sprite. */
     private static final Image imageHead = new Image("resources/views/res/snakehead.png");
+    /** Player straight body sprite. */
     private static final Image imageBody = new Image("resources/views/res/snakebody.png");
+    /** Player corner sprite. */
     private static final Image imageTurn = new Image("resources/views/res/snaketurnleft.png");
+    /** Player tail sprite. */
     private static final Image imageTail = new Image("resources/views/res/snaketail.png");
+    /** Ground color around a crater. */
     private static final Color CRATER_GROUND = Color.web("#49382f");
+    /** Highlight color of a crater's rim. */
     private static final Color CRATER_RIM = Color.web("#9a7b63");
+    /** Shadow color inside a crater. */
     private static final Color CRATER_HOLLOW = Color.web("#2a211e");
 
+    /** Loads the Spring artwork on first use. */
     private static final class SpringBackground {
+        /** Spring board artwork. */
         private static final Image IMAGE = new Image(
                 "resources/views/res/seasons/spring.png", 1024, 1024, true, true);
+
+        /** Keeps the Spring artwork holder non-instantiable from outside this class. */
+        private SpringBackground() { }
     }
 
+    /** Loads the Summer artwork on first use. */
     private static final class SummerBackground {
+        /** Summer board artwork. */
         private static final Image IMAGE = new Image(
                 "resources/views/res/seasons/summer.png", 1024, 1024, true, true);
+
+        /** Keeps the Summer artwork holder non-instantiable from outside this class. */
+        private SummerBackground() { }
     }
 
+    /** Loads the Autumn artwork on first use. */
     private static final class AutumnBackground {
+        /** Autumn board artwork. */
         private static final Image IMAGE = new Image(
                 "resources/views/res/seasons/autumn.png", 1024, 1024, true, true);
+
+        /** Keeps the Autumn artwork holder non-instantiable from outside this class. */
+        private AutumnBackground() { }
     }
 
+    /** Loads the Winter artwork on first use. */
     private static final class WinterBackground {
+        /** Winter board artwork. */
         private static final Image IMAGE = new Image(
                 "resources/views/res/seasons/winter.png", 1024, 1024, true, true);
+
+        /** Keeps the Winter artwork holder non-instantiable from outside this class. */
+        private WinterBackground() { }
     }
 
+    /** Builds the Winter rival's blue sprites on first use. */
     private static final class RivalSprites {
+        /** Rival head sprite. */
         private static final Image HEAD = recolor(imageHead);
+        /** Rival straight body sprite. */
         private static final Image BODY = recolor(imageBody);
+        /** Rival corner sprite. */
         private static final Image TURN = recolor(imageTurn);
+        /** Rival tail sprite. */
         private static final Image TAIL = recolor(imageTail);
 
+        /** Keeps the rival sprite holder non-instantiable from outside this class. */
+        private RivalSprites() { }
+
+        /**
+         * Turns green pixels blue while preserving transparency and other colors.
+         *
+         * @param sprite player sprite to recolor
+         * @return a new image for the rival snake
+         */
         private static Image recolor(Image sprite) {
             int width = (int) sprite.getWidth();
             int height = (int) sprite.getHeight();
@@ -85,43 +132,88 @@ public class GameView {
         }
     }
 
+    /** Canvas on which the board is drawn. */
     public Canvas gridCanvas;
+    /** Drawing context for the board canvas. */
     public GraphicsContext gc;
+    /** Heading for the loss result. */
     public Label gameOverLabel;
+    /** Heading for the victory result. */
     public Label gameWonLabel;
+    /** Score displayed below the board. */
     public Label scoreLabel;
 
+    /** Game model that supplies visual state. */
     private final Game game;
+    /** Scale applied to the unscaled layout. */
     private double renderScale = 1;
+    /** Width of the most recently laid out viewport. */
     private double viewportWidth = -1;
+    /** Height of the most recently laid out viewport. */
     private double viewportHeight = -1;
+    /** Sprite rotation codes for corner cells. */
     private final int[][] turnArray;
+    /** Coin shown on the board. */
     private Coin displayedCoin;
+    /** Player snake shown on the board. */
     private Snake displayedSnake;
+    /** Walls shown on the board. */
     private Obstacle displayedObstacle;
+    /** Power-up pickup shown on the board, if present. */
     private PowerUpPickup displayedPickup;
+    /** Wood frame behind the board and score footer. */
     private Region boardFrame;
+    /** Wood frame behind the power-up panel. */
     private Region powerUpFrame;
+    /** Sidebar for round objectives and power-up status. */
     private PowerUpPanel powerUpPanel;
+    /** Overlay containing the pause menu. */
     private StackPane pauseMenu;
+    /** Overlay containing the round result and actions. */
     private StackPane roundEndMenu;
+    /** Elapsed gameplay time shown in Classic mode. */
     private Label classicTimer;
+    /** Elapsed gameplay seconds reported by the controller. */
     private long classicElapsedSeconds;
 
+    /**
+     * Creates a view for the supplied game model.
+     *
+     * @param game game whose board and status to display
+     */
     public GameView(Game game) {
         this.game = game;
         turnArray = new int[game.getWidth()][game.getHeight()];
     }
 
+    /**
+     * Calculates the unscaled game scene width.
+     *
+     * @param game game defining the board size
+     * @return width including the panel, frames, and margins
+     */
     static double preferredWidth(Game game) {
         return game.getWidth() * game.getMultiplier() + PANEL_GAP + PANEL_WIDTH
                 + 4 * FRAME_WIDTH + 2 * VIEWPORT_PADDING;
     }
 
+    /**
+     * Calculates the unscaled game scene height.
+     *
+     * @param game game defining the board size
+     * @return height including the footer, frame, and margins
+     */
     static double preferredHeight(Game game) {
         return game.getHeight() * game.getMultiplier() + SCORE_HEIGHT + 2 * (FRAME_WIDTH + VIEWPORT_PADDING);
     }
 
+    /**
+     * Installs the board, status panel, and overlays in a scene.
+     *
+     * @param scene scene whose root will host the game
+     * @param snek initial player snake
+     * @param coin initial scoring coin
+     */
     public void makeScene(Scene scene, Snake snek, Coin coin) {
         displayedSnake = snek;
         displayedCoin = coin;
@@ -148,6 +240,7 @@ public class GameView {
         roundEndMenu = createMenuOverlay("roundEndMenu");
 
         Pane viewport = new Pane() {
+            /** {@inheritDoc} */
             @Override
             protected void layoutChildren() {
                 layoutBoard(getWidth(), getHeight());
@@ -156,8 +249,7 @@ public class GameView {
         viewport.setPrefSize(preferredWidth(game), preferredHeight(game));
         viewport.setMinSize(0, 0);
         viewport.getStyleClass().add("jungle-game");
-        viewport.getStylesheets().add(
-                Main.class.getResource("/resources/views/styling.css").toExternalForm());
+        viewport.getStylesheets().add(Main.gameStylesheet());
         viewport.getChildren().addAll(boardFrame, powerUpFrame, gridCanvas, scoreLabel, powerUpPanel);
         if (game.getMode() == GameMode.CLASSIC) {
             classicTimer = new Label("Time: " + formatTime(classicElapsedSeconds));
@@ -174,6 +266,12 @@ public class GameView {
         layoutBoard(scene.getWidth(), scene.getHeight());
     }
 
+    /**
+     * Creates a decorative wood frame that ignores mouse input.
+     *
+     * @param id node identifier for the frame
+     * @return the configured frame
+     */
     private static Region createFrame(String id) {
         Region frame = new Region();
         frame.setId(id);
@@ -182,6 +280,12 @@ public class GameView {
         return frame;
     }
 
+    /**
+     * Centers and scales the game layout to fit the viewport.
+     *
+     * @param width available width in pixels
+     * @param height available height in pixels
+     */
     private void layoutBoard(double width, double height) {
         if (width <= 0 || height <= 0) {
             return;
@@ -237,11 +341,26 @@ public class GameView {
         renderBoard();
     }
 
+    /**
+     * Positions a frame and scales its styling with the board.
+     *
+     * @param frame frame to lay out
+     * @param left horizontal location in scene pixels
+     * @param top vertical location in scene pixels
+     * @param width unscaled frame width
+     * @param height unscaled frame height
+     */
     private void layoutFrame(Region frame, double left, double top, double width, double height) {
         frame.resizeRelocate(left, top, width, height);
         frame.getTransforms().setAll(new Scale(renderScale, renderScale));
     }
 
+    /**
+     * Creates an initially hidden overlay that supports Enter on its buttons.
+     *
+     * @param id node identifier for the overlay
+     * @return the configured overlay
+     */
     private static StackPane createMenuOverlay(String id) {
         StackPane overlay = new StackPane();
         overlay.setId(id);
@@ -256,6 +375,12 @@ public class GameView {
         return overlay;
     }
 
+    /**
+     * Shows the pause menu and focuses Resume.
+     *
+     * @param resume action that returns to the current round
+     * @param quit action that leaves the round
+     */
     void showPauseMenu(Runnable resume, Runnable quit) {
         Label title = new Label("Paused");
         title.setId("title");
@@ -263,10 +388,17 @@ public class GameView {
                 MainMenuButton.create("quit", "Quit", quit));
     }
 
+    /** Hides the pause menu and returns focus to the game. */
     void hidePauseMenu() {
         hideMenuOverlay(pauseMenu);
     }
 
+    /**
+     * Shows the current round result and its restart and quit actions.
+     *
+     * @param newGame action that starts a fresh round
+     * @param quit action that leaves the game
+     */
     void showRoundEndMenu(Runnable newGame, Runnable quit) {
         boolean won = gameWonLabel.isVisible();
         Label result = won ? gameWonLabel : gameOverLabel;
@@ -281,6 +413,14 @@ public class GameView {
         }
     }
 
+    /**
+     * Populates the overlay with a centered card and focuses its primary action.
+     *
+     * @param overlay overlay to display
+     * @param heading heading content for the card
+     * @param primary first action button
+     * @param secondary second action button
+     */
     private static void showMenuOverlay(StackPane overlay, Node heading, Button primary, Button secondary) {
         VBox card = new VBox(heading, primary, secondary);
         card.getStyleClass().addAll("game-menu-card", "wood-frame");
@@ -291,16 +431,31 @@ public class GameView {
         primary.requestFocus();
     }
 
+    /**
+     * Removes an overlay's content and returns focus to its parent.
+     *
+     * @param overlay overlay to hide
+     */
     private static void hideMenuOverlay(StackPane overlay) {
         overlay.setVisible(false);
         overlay.getChildren().clear();
         overlay.getParent().requestFocus();
     }
 
+    /**
+     * Updates the message shown after Shield absorbs a collision.
+     *
+     * @param blocked whether the shielded collision stopped movement
+     */
     public void showShieldBlocked(boolean blocked) {
         powerUpPanel.setShieldBlocked(blocked);
     }
 
+    /**
+     * Sets the power-up to show on the next redraw.
+     *
+     * @param pickup pickup to display, or {@code null} to clear it
+     */
     public void setPowerUpPickup(PowerUpPickup pickup) {
         displayedPickup = pickup;
     }
@@ -310,10 +465,29 @@ public class GameView {
         powerUpPanel.update();
     }
 
+    /**
+     * Toggles full-screen mode. The view lays out the board when the scene changes size.
+     *
+     * @param fullScreen whether the stage should be full screen
+     * @param stage game window to update
+     * @param obstacle current walls, retained for callers of this method
+     * @param snek current snake, retained for callers of this method
+     * @param coin current coin, retained for callers of this method
+     */
     public void scaleToFullscreen(boolean fullScreen, Stage stage, Obstacle obstacle, Snake snek, Coin coin) {
         stage.setFullScreen(fullScreen);
     }
 
+    /**
+     * Stores the current game entities and redraws the board.
+     *
+     * @param coin current scoring coin
+     * @param snek current player snake
+     * @param obstacle current walls
+     * @param gc drawing context argument retained for callers; the view uses its own
+     * @param a unused flag retained for callers
+     * @param b unused value retained for callers
+     */
     public void drawGrid(Coin coin, Snake snek, Obstacle obstacle, GraphicsContext gc, boolean a, int b) {
         displayedCoin = coin;
         displayedSnake = snek;
@@ -321,6 +495,7 @@ public class GameView {
         renderBoard();
     }
 
+    /** Draws the current board layers and updates the status panel. */
     private void renderBoard() {
         drawBackground();
         double cellSize = game.getMultiplier() * renderScale;
@@ -365,7 +540,12 @@ public class GameView {
         }
     }
 
-    /** Marks the entire blocked cell so its edge stays apparent beneath an existing pickup. */
+    /**
+     * Marks the entire blocked cell so its edge stays apparent beneath an existing pickup.
+     *
+     * @param position grid cell containing the crater
+     * @param cell scaled size of one cell in pixels
+     */
     private void drawCrater(Point position, double cell) {
         double x = position.x * cell;
         double y = position.y * cell;
@@ -382,6 +562,7 @@ public class GameView {
         gc.fillOval(x + .24 * cell, y + .28 * cell, .52 * cell, .40 * cell);
     }
 
+    /** Draws the board artwork for the current season or Classic difficulty. */
     private void drawBackground() {
         gc.setFill(game.getColor());
         double width = gridCanvas.getWidth();
@@ -402,6 +583,11 @@ public class GameView {
         gc.drawImage(background, 0, 0, width, height);
     }
 
+    /**
+     * Draws the current pickup and any score multiplier label.
+     *
+     * @param cellSize scaled size of one cell in pixels
+     */
     private void drawPowerUp(double cellSize) {
         if (displayedPickup != null) {
             Image icon = powerUpPanel.imageFor(displayedPickup.getType());
@@ -425,7 +611,11 @@ public class GameView {
         }
     }
 
-    /** Marks future walls below sprites; pending cells remain marked until safe to place. */
+    /**
+     * Marks future walls below sprites while their cells are pending.
+     *
+     * @param cellSize scaled size of one cell in pixels
+     */
     private void drawSummerPreview(double cellSize) {
         if (game.getMode() != GameMode.UNLIMITED || game.getSeason() != Season.SUMMER) {
             return;
@@ -444,6 +634,12 @@ public class GameView {
         }
         gc.restore();
     }
+    /**
+     * Draws a landing warning, falling projectile, or impact for a barrage.
+     *
+     * @param barrage hazard and its current phase
+     * @param leaf whether to use leaf visuals instead of meteor visuals
+     */
     private void drawBarrage(MeteorChallenge barrage, boolean leaf) {
         Point target = barrage.getTarget();
         if (!barrage.isEnabled() || target == null) {
@@ -499,6 +695,13 @@ public class GameView {
         gc.restore();
     }
 
+    /**
+     * Draws a falling rock and its trail.
+     *
+     * @param x left edge of the target cell in pixels
+     * @param y vertical center of the falling rock in pixels
+     * @param cell scaled size of one cell in pixels
+     */
     private void drawFallingMeteor(double x, double y, double cell) {
         gc.setFill(Color.web("#ff9b29"));
         gc.fillRect(x + cell * 0.4, y - cell, cell * 0.2, cell);
@@ -508,6 +711,15 @@ public class GameView {
         gc.fillRect(x + cell * 0.32, y - cell * 0.15, cell * 0.18, cell * 0.18);
     }
 
+    /**
+     * Draws a leaf marker or projectile around the supplied center.
+     *
+     * @param x horizontal center in pixels
+     * @param y vertical center in pixels
+     * @param size leaf size in pixels
+     * @param rotation clockwise rotation in degrees
+     * @param color leaf fill color
+     */
     private void drawLeaf(double x, double y, double size, double rotation, Color color) {
         gc.save();
         gc.translate(x, y);
@@ -523,6 +735,11 @@ public class GameView {
         gc.restore();
     }
 
+    /**
+     * Draws the Winter rival with its own colors and segment rotations.
+     *
+     * @param winter Winter state containing the rival's position and direction
+     */
     private void drawRival(WinterChallenge winter) {
         Point head = winter.getHead();
         if (head == null) {
@@ -552,10 +769,22 @@ public class GameView {
         drawSprite(RivalSprites.HEAD, head, winter.getSnakeDir());
     }
 
+    /**
+     * Draws the player's head using its current direction.
+     *
+     * @param snek player snake whose head to draw
+     */
     private void drawHead(Snake snek) {
         drawSprite(imageHead, snek.getHead(), snek.getSnakeDir());
     }
 
+    /**
+     * Draws the appropriate sprite for one player body segment.
+     *
+     * @param snek player snake supplying the head direction
+     * @param body body cells ordered from tail to neck
+     * @param index index of the segment to draw
+     */
     private void drawBody(Snake snek, List<Point> body, int index) {
         Point point = body.get(index);
         if (body.size() <= 1) {
@@ -570,6 +799,13 @@ public class GameView {
         }
     }
 
+    /**
+     * Draws a cell-sized sprite rotated about the cell center.
+     *
+     * @param image sprite to draw
+     * @param point grid cell where the sprite belongs
+     * @param angle clockwise rotation in degrees
+     */
     private void drawSprite(Image image, Point point, int angle) {
         double cellSize = game.getMultiplier() * renderScale;
         gc.save();
@@ -579,6 +815,13 @@ public class GameView {
         gc.restore();
     }
 
+    /**
+     * Orients the tail toward its neighboring segment, including across a wrapped edge.
+     *
+     * @param tail grid cell of the tail
+     * @param next grid cell of the segment ahead of the tail
+     * @return clockwise rotation in degrees
+     */
     private int tailRotation(Point tail, Point next) {
         if (tail.x == next.x) { //Check if two cells are same column (aka a vertical connection)
             int rowDifference = next.y - tail.y; // Check for vertical direction difference
@@ -591,16 +834,29 @@ public class GameView {
         return pointsLeft ? 270 : 90; // If either of these conditions are true, the snake is pointing left, otherwise it is pointing right
     }
 
+    /**
+     * Clears a recorded corner at the supplied cell.
+     *
+     * @param position grid cell whose rotation should be cleared
+     */
     public void clearTurnAt(Point position) {
         turnArray[position.x][position.y] = 0;
     }
 
+    /** Clears the saved corner rotations for a new round. */
     public void resetTurns() {
         for (int[] column : turnArray) {
             Arrays.fill(column, 0);
         }
     }
 
+    /**
+     * Records the corner sprite rotation at the player's head when steering changes.
+     *
+     * @param snek player snake whose current head cell marks the corner
+     * @param previousKey previous direction key
+     * @param key new direction key
+     */
     public void turnDir(Snake snek, KeyCode previousKey, KeyCode key) {
         if ((previousKey == KeyCode.LEFT && key == KeyCode.UP) || (previousKey == KeyCode.DOWN && key == KeyCode.RIGHT)) {
             turnArray[(int) snek.getHead().getX()][(int) snek.getHead().getY()] = 2;
@@ -613,6 +869,11 @@ public class GameView {
         } else turnArray[(int) snek.getHead().getX()][(int) snek.getHead().getY()] = 0;
     }
 
+    /**
+     * Updates the loss heading for a collision, timeout, or rival victory.
+     *
+     * @param snek player snake whose death state is checked
+     */
     public void gameOver(Snake snek) {
         boolean timedOut = game.getMode() == GameMode.UNLIMITED
                 && game.getSeason() == Season.SPRING && game.getSpring().isExpired();
@@ -623,21 +884,29 @@ public class GameView {
         hideRoundEndMenuIfCleared();
     }
 
+    /** Updates the victory heading from the game model. */
     public void gameWon() {
         gameWonLabel.setVisible(game.gameWon());
         hideRoundEndMenuIfCleared();
     }
 
+    /** Hides the result overlay when neither result heading is active. */
     private void hideRoundEndMenuIfCleared() {
         if (roundEndMenu.isVisible() && !gameOverLabel.isVisible() && !gameWonLabel.isVisible()) {
             hideMenuOverlay(roundEndMenu);
         }
     }
 
+    /** Refreshes the score displayed below the board. */
     public void updateScoreLabel() {
         scoreLabel.setText("Score: " + game.getScoreText());
     }
 
+    /**
+     * Stores the elapsed time and updates the Classic timer if visible.
+     *
+     * @param elapsedSeconds whole seconds of active gameplay
+     */
     void updateClassicTimer(long elapsedSeconds) {
         classicElapsedSeconds = elapsedSeconds;
         if (classicTimer != null) {
@@ -645,6 +914,12 @@ public class GameView {
         }
     }
 
+    /**
+     * Formats elapsed gameplay time in minutes and seconds.
+     *
+     * @param elapsedSeconds whole seconds of active gameplay
+     * @return formatted time with at least two digits for each field
+     */
     private static String formatTime(long elapsedSeconds) {
         return String.format(Locale.ROOT, "%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60);
     }

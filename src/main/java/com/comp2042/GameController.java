@@ -19,53 +19,135 @@ import javafx.stage.Stage;
 import javafx.stage.WindowEvent;
 import javafx.util.Duration;
 
+/** Coordinates movement, timing, input, and the round lifecycle on the JavaFX application thread. */
 public class GameController {
-    private enum RoundMenu { NONE, PAUSE, RESULT, LEAVING }
+    /** Identifies which round controls can accept input. */
+    private enum RoundMenu {
+        /** Gameplay controls are available. */
+        NONE,
+        /** The pause menu is open. */
+        PAUSE,
+        /** The win or loss menu is open. */
+        RESULT,
+        /** The controller has begun leaving or the window has closed. */
+        LEAVING
+    }
 
+    /** Number of nanoseconds in a second. */
     private static final long NANOS_PER_SECOND = 1_000_000_000L;
 
+    /** Current player snake, replaced when restarting. */
     private Snake snek;
+    /** Coin currently available on the board. */
     private Coin coin;
+    /** View used to draw the board and show round controls. */
     private GameView gameView;
+    /** State and rules shared by the controller and view. */
     private Game game;
+    /** Game window, or null when no stage is supplied. */
     private Stage stage;
+    /** Live set of solid walls on the board. */
     private Obstacle obstacle;
 
+    /** Direction selected for the next movement tick. */
     private KeyCode key = KeyCode.LEFT;
+    /** Whether a turn has already been accepted for the current tick. */
     private boolean keyPressed = false;
 
+    /** Random source for pickup rolls and Summer layout selection. */
     private final Random random;
+    /** Callback that saves an eligible Unlimited score. */
     private final DoubleConsumer scoreRecorder;
+    /** Callback that receives the new game phase after transitions and resets. */
     private final Consumer<Game> phaseChanged;
+    /** Callback that restores the mode submenu before the game stage closes. */
     private final Runnable returnToMenu;
+    /** Monotonic clock supplying nanoseconds. */
     private final LongSupplier nanoTime;
+    /** Current menu or terminal navigation state. */
     private RoundMenu roundMenu = RoundMenu.NONE;
+    /** Whether the clock is tracking an active gameplay interval. */
     private boolean phaseClockRunning;
+    /** Guard against nested clock updates when timers stop during an update. */
     private boolean updatingPhaseClock;
+    /** Last sampled monotonic clock reading. */
     private long lastPhaseNanos;
+    /** Elapsed active gameplay time accumulated in Classic. */
     private long classicElapsedNanos;
+    /** Accumulated Winter rival movement in grid-cell steps. */
     private double rivalMoveProgress;
+    /** Whether the player has used an arrow key to begin play. */
     private boolean roundStarted;
+    /** Whether this Unlimited run already submitted a score. */
     private boolean scoreRecorded;
+    /** Current pickup, or null while none is present. */
     private PowerUpPickup pickup;
+    /** Whether Classic's phase-two walls have already been placed. */
     private boolean obstaclesIntroduced;
+    /** Whether the current Classic round has already offered a silver coin. */
     private boolean classicSilverSpawned;
 
+    /**
+     * Creates a controller with default timing and randomization.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     */
     public GameController(Snake snek, Coin coin, Game game, GameView gameView, Obstacle obstacle, Stage stage) {
         this(snek, coin, game, gameView, obstacle, stage, new Random());
     }
 
+    /**
+     * Creates a controller with Unlimited score recording.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param scoreRecorder callback for completed Unlimited run scores
+     */
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder) {
         this(snek, coin, game, gameView, obstacle, stage, new Random(), scoreRecorder);
     }
 
+    /**
+     * Creates a controller with callbacks for score and phase updates.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param scoreRecorder callback for completed Unlimited run scores
+     * @param phaseChanged callback receiving the game after phase changes and resets
+     */
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
                           Consumer<Game> phaseChanged) {
         this(snek, coin, game, gameView, obstacle, stage, scoreRecorder, phaseChanged, () -> { });
     }
 
+    /**
+     * Creates a controller with default timing and application callbacks.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param scoreRecorder callback for completed Unlimited run scores
+     * @param phaseChanged callback receiving the game after phase changes and resets
+     * @param returnToMenu callback that restores the mode submenu when quitting
+     */
     public GameController(Snake snek, Coin coin, Game game, GameView gameView,
                           Obstacle obstacle, Stage stage, DoubleConsumer scoreRecorder,
                           Consumer<Game> phaseChanged, Runnable returnToMenu) {
@@ -73,22 +155,72 @@ public class GameController {
                 System::nanoTime, phaseChanged, returnToMenu);
     }
 
+    /**
+     * Creates a controller with a supplied random source.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param random random source for pickups and Summer layout selection
+     */
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random) {
         this(snek, coin, game, gameView, obstacle, stage, random, score -> { });
     }
 
+    /**
+     * Creates a controller with a supplied random source and score callback.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param random random source for pickups and Summer layout selection
+     * @param scoreRecorder callback for completed Unlimited run scores
+     */
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder) {
         this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, System::nanoTime);
     }
 
+    /**
+     * Creates a controller with a supplied clock for deterministic timing.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param random random source for pickups and Summer layout selection
+     * @param scoreRecorder callback for completed Unlimited run scores
+     * @param nanoTime monotonic gameplay clock supplying nanoseconds
+     */
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime) {
         this(snek, coin, game, gameView, obstacle, stage, random, scoreRecorder, nanoTime, state -> { });
     }
 
+    /**
+     * Creates a controller with a supplied clock and phase callback.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param random random source for pickups and Summer layout selection
+     * @param scoreRecorder callback for completed Unlimited run scores
+     * @param nanoTime monotonic gameplay clock supplying nanoseconds
+     * @param phaseChanged callback receiving the game after phase changes and resets
+     */
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime, Consumer<Game> phaseChanged) {
@@ -96,6 +228,21 @@ public class GameController {
                 nanoTime, phaseChanged, () -> { });
     }
 
+    /**
+     * Connects game state, timers, and callbacks. The timers start when play begins.
+     *
+     * @param snek starting player snake
+     * @param coin starting coin
+     * @param game game state and rules
+     * @param gameView view that renders the game
+     * @param obstacle the shared solid obstacles
+     * @param stage game window, or {@code null} when no window is attached
+     * @param random random source for pickups and Summer layout selection
+     * @param scoreRecorder callback for completed Unlimited run scores
+     * @param nanoTime monotonic gameplay clock supplying nanoseconds
+     * @param phaseChanged callback receiving the game after phase changes and resets
+     * @param returnToMenu callback that restores the mode submenu when quitting
+     */
     GameController(Snake snek, Coin coin, Game game, GameView gameView,
                    Obstacle obstacle, Stage stage, Random random, DoubleConsumer scoreRecorder,
                    LongSupplier nanoTime, Consumer<Game> phaseChanged, Runnable returnToMenu) {
@@ -135,13 +282,19 @@ public class GameController {
         gameView.setPowerUpPickup(pickup);
     }
 
+    /** Movement timeline whose rate reflects the rules and active Slow effect. */
     private final Timeline animation = new Timeline(
             new KeyFrame(Duration.seconds(1), event -> tick()));
 
+    /** Independent 50-millisecond polling timeline for elapsed-time objectives and clocks. */
     private final Timeline phaseClock = new Timeline(
             new KeyFrame(Duration.millis(50), event -> updatePhaseClock()));
 
-    /** Advances the Classic timer or Unlimited phase from real gameplay time. */
+    /**
+     * Advances the Classic timer or Unlimited phase using active gameplay time.
+     *
+     * @return whether an Unlimited phase event interrupts the current movement tick
+     */
     private boolean updatePhaseClock() {
         if (!phaseClockRunning || updatingPhaseClock) {
             return false;
@@ -195,6 +348,11 @@ public class GameController {
         }
     }
 
+    /**
+     * Reads the monotonic clock and advances the sampling point.
+     *
+     * @return nonnegative elapsed nanoseconds since the previous reading
+     */
     private long elapsedSinceClockUpdate() {
         long now = nanoTime.getAsLong();
         long elapsed = Math.max(0, now - lastPhaseNanos);
@@ -202,6 +360,12 @@ public class GameController {
         return elapsed;
     }
 
+    /**
+     * Advances the barrages, handles impacts, and checks the survival goal.
+     *
+     * @param seconds elapsed active gameplay time in seconds
+     * @return whether a hit occurred or Autumn completed
+     */
     private boolean advanceAutumn(double seconds) {
         AutumnChallenge autumn = game.getAutumn();
         boolean hit = autumn.advance(seconds, obstacle, snek.getHead());
@@ -219,7 +383,13 @@ public class GameController {
         return hit || complete;
     }
 
-    /** Advances the rival at its own rate, with the same Slow Time effect as the player. */
+    /**
+     * Advances the Winter rival with the same Slow Time effect as the player.
+     *
+     * @param seconds elapsed active gameplay time in seconds
+     * @param slowSeconds seconds of Slow Time remaining at the start of the interval
+     * @return whether a collision or the rival's win interrupted play
+     */
     private boolean moveWinterRival(double seconds, double slowSeconds) {
         WinterChallenge winter = game.getWinter();
         if (!winter.isActive()) {
@@ -254,6 +424,7 @@ public class GameController {
         return false;
     }
 
+    /** Applies a seasonal hazard hit and either uses Shield or presents the result. */
     private void handlePhaseHit() {
         snek.takeHit(game.getPowerUps());
         if (!showRoundEndIfNeeded()) {
@@ -261,12 +432,17 @@ public class GameController {
         }
     }
 
+    /** Ends an Unlimited run when its objective fails and presents the result. */
     private void endPhaseRun() {
         snek.die();
         showRoundEndIfNeeded();
     }
 
-    /** Materializes the complete, announced formation once its three-second warning ends. */
+    /**
+     * Places the announced formation when its three-second warning ends.
+     *
+     * @return whether a newly placed wall hit the snake
+     */
     private boolean placeSummerWalls() {
         if (game.getMode() != GameMode.UNLIMITED || game.getSeason() != Season.SUMMER
                 || !game.getSummer().isActive() || game.getSummer().isPreviewing()
@@ -305,7 +481,11 @@ public class GameController {
         return hit;
     }
 
-    /** A shield must leave a way out if the snake was inside a thick maze wall. */
+    /**
+     * Clears a route out of a Summer formation if a shielded hit would trap the head.
+     *
+     * @param originalWalls wall cells before the protected snake's cells were cleared
+     */
     private void clearShieldEscapeRoute(Set<Point> originalWalls) {
         if (SummerLayouts.isConnected(game.getWidth(), game.getHeight(), obstacle.getObstacles())) {
             return;
@@ -335,6 +515,7 @@ public class GameController {
         }
     }
 
+    /** Selects the Summer layout and starts its preview once on phase entry. */
     private void startSummer() {
         if (game.getSeason() == Season.SUMMER && !game.getSummer().isActive()) {
             SummerLayouts.Layout layout = SummerLayouts.choose(game.getWidth(), game.getHeight(), random);
@@ -343,6 +524,7 @@ public class GameController {
         }
     }
 
+    /** Clears transient board state, sets up the next season, and notifies the application. */
     private void enterNextPhase() {
         obstacle.reset();
         pickup = null;
@@ -356,6 +538,7 @@ public class GameController {
         notifyPhaseChanged();
     }
 
+    /** Applies the season's length limit and activates Summer's maze or Winter's rival. */
     private void startSeason() {
         snek.adjustPhaseLength(game.getMaxSnakeLength());
         switch (game.getSeason()) {
@@ -370,6 +553,7 @@ public class GameController {
         }
     }
 
+    /** Stops movement and restores the last successful direction so the player can turn. */
     private void pauseAfterShieldHit() {
         animation.stop();
         key = switch (snek.getSnakeDir()) {
@@ -383,6 +567,7 @@ public class GameController {
         gameView.showShieldBlocked(true);
     }
 
+    /** Processes one movement step, collision checks, collection, and phase progress. */
     private void tick() {
         if (roundMenu != RoundMenu.NONE || showRoundEndIfNeeded()) {
             return;
@@ -460,6 +645,12 @@ public class GameController {
         }
     }
 
+    /**
+     * Checks for a mode-specific hazard on a cell.
+     *
+     * @param cell grid location the snake is trying to enter
+     * @return whether a meteor, an Autumn hazard, or the rival makes the cell dangerous
+     */
     private boolean isDangerous(Point cell) {
         if (game.getMode() == GameMode.CLASSIC) {
             return game.getMeteors().isDangerous(cell);
@@ -471,11 +662,17 @@ public class GameController {
         };
     }
 
+    /** Redraws the board with the current entities and pickup. */
     private void redrawBoard() {
         gameView.setPowerUpPickup(pickup);
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
 
+    /**
+     * Finalizes a win or loss and opens the result menu once.
+     *
+     * @return whether the round has reached a terminal result
+     */
     private boolean showRoundEndIfNeeded() {
         if (!snek.getDead() && !game.gameWon()) {
             return false;
@@ -497,6 +694,7 @@ public class GameController {
         return true;
     }
 
+    /** Submits an eligible Unlimited run to the score callback at most once. */
     private void finishRound() {
         if (game.getMode() == GameMode.UNLIMITED && !scoreRecorded
                 && (roundStarted || snek.getDead() || game.getScorePoints() > 0)) {
@@ -505,6 +703,11 @@ public class GameController {
         }
     }
 
+    /**
+     * Routes keyboard input to gameplay, window controls, or the open menu.
+     *
+     * @param event JavaFX key press to handle
+     */
     public void handle(KeyEvent event) {
         if (event.getCode() == KeyCode.ESCAPE) {
             event.consume();
@@ -566,6 +769,7 @@ public class GameController {
         }
     }
 
+    /** Dismisses Pause and resumes movement if it was paused by the menu. */
     private void resumeFromPauseMenu() {
         if (roundMenu != RoundMenu.PAUSE) {
             return;
@@ -577,12 +781,14 @@ public class GameController {
         }
     }
 
+    /** Prepares a fresh round with the same settings from the result menu. */
     private void newGameFromResult() {
         if (roundMenu == RoundMenu.RESULT) {
             reset();
         }
     }
 
+    /** Finalizes the round, restores the previous mode menu, and closes the game window. */
     private void quitToMenu() {
         if (roundMenu != RoundMenu.PAUSE && roundMenu != RoundMenu.RESULT) {
             return;
@@ -599,6 +805,12 @@ public class GameController {
         }
     }
 
+    /**
+     * Checks whether the requested direction avoids reversing the snake.
+     *
+     * @param key pressed key to validate
+     * @return whether the key is an arrow that can be accepted
+     */
     private boolean valKey(KeyCode key) {
         if (!key.isArrowKey()) return false;
         else {
@@ -610,6 +822,7 @@ public class GameController {
         }
     }
 
+    /** Resets the board, clocks, and score after finalizing the previous round. */
     private void reset() {
 
         animation.jumpTo(Duration.ZERO);
@@ -648,12 +861,14 @@ public class GameController {
         notifyPhaseChanged();
     }
 
+    /** Publishes the updated phase when the game has a visible window or no window. */
     private void notifyPhaseChanged() {
         if (stage == null || stage.isShowing()) {
             phaseChanged.accept(game);
         }
     }
 
+    /** Initializes the active phase, places any due obstacles, and draws the starting board. */
     public void startRound() {
         if (game.getMode() == GameMode.UNLIMITED && game.getSeason() != Season.SPRING) {
             startSeason();
@@ -663,6 +878,7 @@ public class GameController {
         gameView.drawGrid(coin, snek, obstacle, gameView.gc, false, 0);
     }
 
+    /** Places Classic walls once at phase two and starts the first Hard meteor warning. */
     private void introduceObstacles() {
         if (!obstaclesIntroduced && game.areObstaclesEnabled()) {
             int before = obstacle.getObstacles().size();
@@ -677,6 +893,7 @@ public class GameController {
         }
     }
 
+    /** Awards the current coin's points and applies any Classic or seasonal progress. */
     private void collectCoin() {
         if (game.getMode() == GameMode.CLASSIC) {
             boolean alreadyInPhaseTwo = game.isClassicPhaseTwo();
@@ -701,6 +918,11 @@ public class GameController {
         }
     }
 
+    /**
+     * Spawns the appropriate coin while respecting occupied and reserved cells.
+     *
+     * @throws IllegalStateException if no cell is available for a scoring coin
+     */
     private void newCoin() {
         int freeCells = game.getWidth() * game.getHeight()
                 - snek.getBody().size() - 1 - obstacle.getObstacles().size();
@@ -720,6 +942,7 @@ public class GameController {
         }
     }
 
+    /** Rolls for a pickup when enabled, the round continues, and no pickup exists. */
     private void spawnPowerUp() {
         if (game.isPowerUp() && pickup == null && !game.gameWon()) {
             pickup = PowerUpPickup.spawn(game, snek, coin, obstacle, random);
